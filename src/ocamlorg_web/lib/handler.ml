@@ -551,19 +551,108 @@ let conference req =
   let</>? conference = Data.Conference.get_by_slug slug in
   Dream.html (Ocamlorg_frontend.conference conference)
 
-let ocaml_planet req =
-  let category = Dream.query req "category" in
-  let q = Dream.query req "q" in
-  let has_query =
-    match q with Some s -> String.trim s <> "" | None -> false
+(* The most facet values (source, author, year and keyword together) one Planet
+   URL may select. Every selection multiplies the number of distinct URLs, each
+   of which is a cache miss and a full render, so crawlers following the toggle
+   links never run out of pages; the cap bounds that. *)
+let planet_max_selections = 4
+
+type planet_filters = {
+  category : string option;  (** ["Article"] or ["Video"] *)
+  q : string option;  (** a non-blank search *)
+  sources : string list;
+  authors : string list;
+  years : string list;
+  keywords : string list;
+}
+
+let planet_eq a b =
+  String.equal (String.lowercase_ascii a) (String.lowercase_ascii b)
+
+let planet_known name =
+  let known = Data.Planet.facets_of_kind `All in
+  match name with
+  | "source" -> known.sources
+  | "author" -> known.authors
+  | "year" -> known.years
+  | _ -> known.keywords
+
+(* The stored spelling of a facet value, or [None] if the Planet has no such
+   value. Values differing only in case (["MirageOS"], ["mirageos"]) are one
+   value, spelled as its most frequent form (the lists are in count order). *)
+let planet_canonical name v =
+  List.find_map
+    (fun (k, _) -> if planet_eq k v then Some k else None)
+    (planet_known name)
+
+(* The request's filters in canonical form: unknown values and duplicates are
+   dropped, each value takes its stored spelling, and values are sorted (not in
+   count order, which changes as posts arrive), so each set of filters has
+   exactly one URL. *)
+let planet_filters req =
+  let category =
+    match Dream.query req "category" with
+    | Some (("Article" | "Video") as c) -> Some c
+    | _ -> None
   in
-  let sel_sources = Dream.queries req "source"
-  and sel_authors = Dream.queries req "author"
-  and sel_years = Dream.queries req "year"
-  and sel_keywords = Dream.queries req "keyword" in
-  let eq a b =
-    String.equal (String.lowercase_ascii a) (String.lowercase_ascii b)
+  let q =
+    match Dream.query req "q" with
+    | Some s when String.trim s <> "" -> Some s
+    | _ -> None
   in
+  let selected name =
+    Dream.queries req name
+    |> List.filter_map (planet_canonical name)
+    |> List.sort_uniq String.compare
+  in
+  {
+    category;
+    q;
+    sources = selected "source";
+    authors = selected "author";
+    years = selected "year";
+    keywords = selected "keyword";
+  }
+
+let planet_facet_params f =
+  List.map (fun v -> ("source", v)) f.sources
+  @ List.map (fun v -> ("author", v)) f.authors
+  @ List.map (fun v -> ("year", v)) f.years
+  @ List.map (fun v -> ("keyword", v)) f.keywords
+
+(* The canonical query, in the order the search form submits it: [q], then
+   [category], then the facets, so a search is not redirected. *)
+let planet_params f =
+  Option.to_list (Option.map (fun q -> ("q", q)) f.q)
+  @ Option.to_list (Option.map (fun c -> ("category", c)) f.category)
+  @ planet_facet_params f
+
+let planet_url ps =
+  match ps with
+  | [] -> Url.ocaml_planet
+  | _ ->
+      Url.ocaml_planet ^ "?"
+      ^ String.concat "&"
+          (List.map (fun (k, v) -> k ^ "=" ^ Dream.to_percent_encoded v) ps)
+
+let ocaml_planet_page req f =
+  let {
+    category;
+    q;
+    sources = sel_sources;
+    authors = sel_authors;
+    years = sel_years;
+    keywords = sel_keywords;
+  } =
+    f
+  in
+  let eq = planet_eq in
+  let has_query = Option.is_some q in
+  let q_param = match q with Some q -> [ ("q", q) ] | None -> [] in
+  let facet_params = planet_facet_params f in
+  let all_params = planet_params f in
+  let at_cap = List.length facet_params >= planet_max_selections in
+  let encode = planet_url in
   let kind : Data.Planet.kind =
     match category with
     | Some "Article" -> `Article
@@ -605,34 +694,23 @@ let ocaml_planet req =
         type_filtered
   in
   let top n l = List.filteri (fun i _ -> i < n) l in
-  (* Active params (raw values) drive both the toggle links and pagination. *)
-  let cat_param =
-    match category with
-    | Some c when c <> "All" -> [ ("category", c) ]
-    | _ -> []
-  in
-  let q_param = if has_query then [ ("q", Option.get q) ] else [] in
-  let facet_params =
-    List.map (fun v -> ("source", v)) sel_sources
-    @ List.map (fun v -> ("author", v)) sel_authors
-    @ List.map (fun v -> ("year", v)) sel_years
-    @ List.map (fun v -> ("keyword", v)) sel_keywords
-  in
-  let all_params = cat_param @ q_param @ facet_params in
-  let encode ps =
-    match ps with
-    | [] -> Url.ocaml_planet
-    | _ ->
-        Url.ocaml_planet ^ "?"
-        ^ String.concat "&"
-            (List.map (fun (k, v) -> k ^ "=" ^ Dream.to_percent_encoded v) ps)
-  in
-  (* URL with [(name,value)] toggled in/out of the current query. *)
+  (* The canonical params drive both the toggle links and pagination. *)
+  (* Canonical URL with [(name,value)] toggled in/out of the current query. *)
   let toggle name value =
-    if List.exists (fun (k, v) -> k = name && eq v value) all_params then
-      encode
-        (List.filter (fun (k, v) -> not (k = name && eq v value)) all_params)
-    else encode (all_params @ [ (name, value) ])
+    let value = Option.value ~default:value (planet_canonical name value) in
+    let flip l =
+      if List.exists (eq value) l then List.filter (fun v -> not (eq v value)) l
+      else List.sort_uniq String.compare (value :: l)
+    in
+    let f =
+      match name with
+      | "q" -> { f with q = None }
+      | "source" -> { f with sources = flip f.sources }
+      | "author" -> { f with authors = flip f.authors }
+      | "year" -> { f with years = flip f.years }
+      | _ -> { f with keywords = flip f.keywords }
+    in
+    encode (planet_params f)
   in
   let selected_of = function
     | "source" -> sel_sources
@@ -640,8 +718,8 @@ let ocaml_planet req =
     | "year" -> sel_years
     | _ -> sel_keywords
   in
-  (* (value, count, toggle-href, selected?), with selected values always
-     kept. *)
+  (* (value, count, toggle-href, selected?), with selected values always kept.
+     Once the cap is reached, unselected values have no link. *)
   let options name counts =
     let selected = selected_of name in
     let counts =
@@ -653,7 +731,12 @@ let ocaml_planet req =
           selected
     in
     List.map
-      (fun (v, c) -> (v, c, toggle name v, List.exists (eq v) selected))
+      (fun (v, c) ->
+        let is_selected = List.exists (eq v) selected in
+        let href =
+          if is_selected || not at_cap then Some (toggle name v) else None
+        in
+        (v, c, href, is_selected))
       counts
   in
   let facets =
@@ -685,8 +768,9 @@ let ocaml_planet req =
   (* Type is single-select: each option sets [category] (replacing any current
      one), preserving the query and facets; "All" clears it. *)
   let set_category value =
-    let others = List.filter (fun (k, _) -> k <> "category") all_params in
-    encode (if value = "All" then others else others @ [ ("category", value) ])
+    encode
+      (planet_params
+         { f with category = (if value = "All" then None else Some value) })
   in
   let type_options =
     List.map
@@ -713,8 +797,52 @@ let ocaml_planet req =
   Dream.html
     (Ocamlorg_frontend.ocaml_planet ~pagination_info ?category
        ~search:(Option.value ~default:"" q)
+       ~noindex:(has_query || facet_params <> [])
+       ~keyword_href:(fun kw ->
+         planet_url
+           [
+             ( "keyword",
+               Option.value ~default:kw (planet_canonical "keyword" kw) );
+           ])
        ~type_options ~facets ~active_filters ~hidden_params:facet_params
        current_items)
+
+let ocaml_planet req =
+  (* Count the raw params, so a request with many values is refused before any
+     work is done on them. *)
+  let selections =
+    List.length
+      (List.filter
+         (fun (k, _) -> List.mem k [ "source"; "author"; "year"; "keyword" ])
+         (Dream.all_queries req))
+  in
+  (* [p] is accepted as the pagination links write it: once, any page >= 1. *)
+  let page =
+    match Dream.queries req "p" with
+    | [] -> Ok None
+    | [ p ] -> (
+        match int_of_string_opt p with
+        | Some n when n >= 1 && string_of_int n = p -> Ok (Some p)
+        | _ -> Error ())
+    | _ -> Error ()
+  in
+  let requested =
+    List.filter (fun (k, _) -> k <> "p") (Dream.all_queries req)
+  in
+  if selections > planet_max_selections then
+    Dream.respond ~status:`Bad_Request "Too many OCaml Planet filters"
+  else
+    let f = planet_filters req in
+    if requested <> planet_params f || Result.is_error page then
+      (* Anything but the canonical form (unknown values or params, duplicates,
+         other case or order) redirects to it, so it is rendered and cached
+         once. *)
+      let p_param =
+        match page with Ok (Some p) -> [ ("p", p) ] | Ok None | Error () -> []
+      in
+      Dream.redirect ~status:`Moved_Permanently req
+        (planet_url (p_param @ planet_params f))
+    else ocaml_planet_page req f
 
 let news req =
   let page_number, total_page_count, current_items =
