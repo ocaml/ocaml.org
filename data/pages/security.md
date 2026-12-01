@@ -9,7 +9,7 @@ meta_description: This page details the OCaml security disclosure process, inclu
 
 The [OCaml security advisory database](https://github.com/ocaml/security-advisories) documents known issues in OCaml libraries and open source tools. Anyone can report historical or low-impact issues as a PR to the security advisory database.
 
-High-impact vulnerabilities should be reported privately to [security@ocaml.org](mailto:security@ocaml.org) (we do not use PGP). Alternatively, high-impact vulnerabilities can be reported via a [private GitHub issue](https://github.com/ocaml/security-advisories/security/advisories/new).
+High-impact vulnerabilities should be reported privately to [security@ocaml.org](mailto:security@ocaml.org) (we do not use PGP).
 
 The Security Response Team (SRT) maintains a [security disclosure process](https://github.com/ocaml/security-advisories?tab=readme-ov-file#reporting-vulnerabilities) to coordinate security responses. Factors that influence whether or not we will deal with a report and embargo it include:
 
