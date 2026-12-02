@@ -11,7 +11,7 @@
 # .devcontainer/tag.sh describe different images over time). Dependabot
 # proposes digest updates; check the pin rule in HACKING.md, "Choosing the Pin
 # Commit", when accepting one.
-FROM ocaml/opam:debian-13-ocaml-5.5@sha256:e718e33bc76fee9f8d712225757b848aaaeff47a3dbdb63cac7bf30cb6a14536
+FROM ocaml/opam:debian-13-ocaml-5.5@sha256:cdabaccf75f1ebf74d1b5e3f3881140693d834b6f22518dace18fbf1e0307f41
 
 LABEL org.opencontainers.image.source="https://github.com/ocaml/ocaml.org"
 LABEL org.opencontainers.image.description="OCaml.org development environment"
