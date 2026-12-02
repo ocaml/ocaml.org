@@ -14,8 +14,13 @@ updates:
       # The OCaml version follows the production Dockerfile, and older tags
       # stop being rebuilt (their bundled opam-repository falls behind the pin):
       # only the digest moves.
+      #
+      # An `update-types` rule cannot express this. Dependabot builds those
+      # ranges from the current tag parsed as 13.5.5 (the Debian release
+      # counted as the major), but compares candidate tags by their trailing
+      # version (5.6), so no range ever matches (#4084). Explicit versions are
+      # read the same way as the candidates. When the production Dockerfile
+      # moves to a new OCaml version, change this bound with the tag.
       - dependency-name: ocaml/opam
-        update-types:
-          - version-update:semver-major
-          - version-update:semver-minor
-          - version-update:semver-patch
+        versions:
+          - "> 5.5"
