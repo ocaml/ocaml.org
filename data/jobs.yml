@@ -1,4 +1,11 @@
 jobs:
+  - title: Software Engineering Intern
+    link: https://www.ycombinator.com/companies/seeing-systems/jobs/pBZFivv-software-engineering-intern
+    locations:
+      - London, United Kingdom
+    publication_date: 2026-12-02
+    company: Seeing Systems
+    company_logo: https://bookface-images.s3.amazonaws.com/small_logos/8d8e226478cb43c163b19e22186c3bab3bdb9668.png
   - title: Compilation engineer
     link: https://www.lasecurecrute.fr/offre-emploi/ingenieur-expert-en-compilation-langages-de-programmation--f-h/normandie/1065497
     locations:
