@@ -1,0 +1,22 @@
+let render ~max_filters () =
+Layout.render
+~title:"Too many filters"
+~description:"The OCaml Planet combines a limited number of filters."
+~robots:"noindex, nofollow" @@
+<div class="bg-background dark:bg-dark-background px-4 py-16 sm:px-6 sm:py-24 md:grid md:place-items-center lg:px-8">
+  <div class="sm:flex max-w-max mx-auto">
+    <p class="text-4xl font-extrabold text-primary dark:text-dark-primary sm:text-5xl">400</p>
+    <div class="sm:ml-6">
+      <div class="sm:border-l sm:border-separator_20 dark:sm:border-dark-separator_30 sm:pl-6">
+        <h1 class="text-4xl font-extrabold text-title dark:text-dark-title tracking-tight sm:text-5xl">Too many filters</h1>
+        <p class="mt-1 text-base text-content dark:text-dark-content">The OCaml Planet combines at most <%i max_filters %> filters (sources, authors, years and keywords together).</p>
+      </div>
+      <div class="mt-10 flex space-x-3 sm:border-l sm:border-transparent sm:pl-6">
+        <a href="/ocaml-planet"
+          class="btn">
+          Back to the OCaml Planet
+        </a>
+      </div>
+    </div>
+  </div>
+</div>

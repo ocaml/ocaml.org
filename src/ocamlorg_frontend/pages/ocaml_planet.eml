@@ -17,7 +17,7 @@ let render_blog_post ~search (post : Data.Planet.entry) =
           <% (match Data.Planet.entry_keywords post with [] -> () | keywords -> %>
           <div class="flex flex-wrap gap-1 text-sm">
             <% keywords |> List.iter (fun kw -> %>
-              <a href="<%s Url.ocaml_planet %>?keyword=<%s Dream.to_percent_encoded kw %>"
+              <a href="<%s Url.ocaml_planet %>?keyword=<%s Dream.to_percent_encoded kw %>" rel="nofollow"
                  class="px-2 whitespace-nowrap py-0.5 font-medium text-primary dark:text-dark-primary bg-primary_nav_block_hover_10 border border-primary dark:border-dark-primary rounded hover:bg-primary dark:hover:bg-dark-primary hover:text-white dark:hover:text-dark-white">
                 <%s! hl ~search kw %>
               </a>
@@ -65,12 +65,13 @@ let render_blog_post ~search (post : Data.Planet.entry) =
       </div>
   </div>
 
-let render ?(category = "All") ~search ~(type_options : (string * string * bool) list) ~(facets : (string * (string * int * string * bool) list) list) ~(active_filters : (string * string * string) list) ~(hidden_params : (string * string) list) ~(pagination_info : Pagination.t) (planet : Data.Planet.entry list) =
+let render ?(category = "All") ~search ~noindex ~(type_options : (string * string * bool) list) ~(facets : (string * (string * int * string option * bool) list) list) ~(active_filters : (string * string * string) list) ~(hidden_params : (string * string) list) ~(pagination_info : Pagination.t) (planet : Data.Planet.entry list) =
 News_layout.single_column_layout
 ~title:"The OCaml Planet"
 ~description:"The RSS aggregator for the OCaml community."
 ~canonical:(Url.ocaml_planet ^ if pagination_info.page_number = 1 then "" else "?p=" ^ string_of_int pagination_info.page_number)
 ~alternate:{ href = "/planet.xml"; title = "The OCaml Planet"; type_ = "application/atom+xml" }
+?robots:(if noindex then Some "noindex, nofollow" else None)
 ~current:OCamlPlanet @@
 <div class="bg-white dark:bg-dark-background py-12">
   <div class="container-fluid wide">
@@ -95,7 +96,7 @@ News_layout.single_column_layout
             <h3 class="font-bold text-sm uppercase tracking-widest text-content dark:text-dark-content mb-2">Type</h3>
             <div class="inline-flex rounded-md border border-primary dark:border-dark-primary overflow-hidden text-sm">
               <% type_options |> List.iteri (fun i (label, href, selected) -> %>
-                <a href="<%s href %>"
+                <a href="<%s href %>" rel="nofollow"
                    class="px-3 py-1 <%s if i > 0 then "border-l border-primary dark:border-dark-primary" else "" %> <%s if selected then "bg-primary text-white dark:bg-dark-primary dark:text-dark-white" else "text-primary dark:text-dark-primary hover:bg-primary hover:text-white dark:hover:bg-dark-primary dark:hover:text-dark-white" %>"><%s label %></a>
               <% ); %>
             </div>
@@ -104,11 +105,16 @@ News_layout.single_column_layout
           <div class="border-b border-separator_20 dark:border-dark-separator_30 pb-4 mb-4">
             <h3 class="font-bold text-sm uppercase tracking-widest text-content dark:text-dark-content mb-2"><%s title %></h3>
             <div class="flex flex-wrap gap-1">
-              <% options |> List.iter (fun (value, count, href, selected) -> %>
-                <a href="<%s href %>"
+              <% options |> List.iter (fun (value, count, href, selected) -> match href with Some href -> %>
+                <a href="<%s href %>" rel="nofollow"
                    class="px-2 py-0.5 text-sm rounded border <%s if selected then "bg-primary text-white border-primary dark:bg-dark-primary dark:text-dark-white" else "text-primary dark:text-dark-primary border-primary dark:border-dark-primary hover:bg-primary hover:text-white dark:hover:bg-dark-primary dark:hover:text-dark-white" %>">
                   <%s value %> <span class="opacity-60"><%i count %></span>
                 </a>
+              <% | None -> %>
+                <span title="Remove a filter to add another"
+                   class="px-2 py-0.5 text-sm rounded border border-separator_20 dark:border-dark-separator_30 text-content dark:text-dark-content opacity-50 cursor-not-allowed">
+                  <%s value %> <span class="opacity-60"><%i count %></span>
+                </span>
               <% ); %>
             </div>
           </div>
@@ -142,7 +148,7 @@ News_layout.single_column_layout
           <div class="flex flex-wrap items-center gap-2 mb-4">
             <span class="text-sm text-content dark:text-dark-content">Filtering by:</span>
             <% active_filters |> List.iter (fun (label, value, remove_href) -> %>
-              <a href="<%s remove_href %>"
+              <a href="<%s remove_href %>" rel="nofollow"
                  class="inline-flex items-center gap-1 px-2 py-0.5 text-sm rounded border border-primary dark:border-dark-primary text-primary dark:text-dark-primary hover:bg-primary hover:text-white dark:hover:bg-dark-primary dark:hover:text-dark-white">
                 <span class="font-medium"><%s label %>:</span> <%s value %>
                 <span aria-hidden="true">&times;</span>
