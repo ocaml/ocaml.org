@@ -113,19 +113,45 @@ When the searched key is absent from the map:
 * `find_opt` returns `None`
 * `find` throws the `Not_found` exception
 
-We can also use `find_first_opt` and `find_last_opt` if we want to use a
-predicate function:
+We can also use `find_first_opt` and `find_last_opt` to search for a key
+with a predicate function. These functions do not necessarily test every key:
+they rely on the keys being sorted to skip parts of the map. For this reason,
+the predicate must be _monotonic_:
+* For `find_first_opt`, it must be monotonically increasing: once it returns
+  `true` for a key, it must return `true` for every greater key. The result is
+  the entry with the smallest key for which the predicate holds.
+* For `find_last_opt`, it must be monotonically decreasing: once it returns
+  `false` for a key, it must return `false` for every greater key. The result
+  is the entry with the greatest key for which the predicate holds.
+
+Comparing keys against a bound is a typical monotonic predicate. Here, we look
+for the first key greater than or equal to `"d"`:
 
 ```ocaml
-# let first_under_10_chars : (string * int) option =
+# let first_from_d : (string * int) option =
   StringMap.find_first_opt
-    (fun key -> String.length key < 10)
+    (fun key -> key >= "d")
     lucky_numbers;;
-val first_under_10_chars : (string * int) option = Some ("divagnz", 13)
+val first_from_d : (string * int) option = Some ("divagnz", 13)
 ```
 
-The functions `find_first` and `find_last` behave similarly, except they
-throw exceptions instead of returning options.
+If the predicate is not monotonic, the result is unspecified. For instance,
+`fun key -> String.length key < 8` is not monotonic on `lucky_numbers`: it holds
+for `"divagnz"` but not for the greater key `"leostera"`. With this predicate,
+`find_first_opt` can return `None`, even though `"divagnz"` is shorter than 8
+characters. To find the first entry (in key order) that satisfies an arbitrary
+predicate, iterate over the map instead:
+
+```ocaml
+# let first_under_8_chars : (string * int) option =
+  StringMap.to_seq lucky_numbers
+  |> Seq.find (fun (key, _) -> String.length key < 8);;
+val first_under_8_chars : (string * int) option = Some ("divagnz", 13)
+```
+
+The functions `find_first` and `find_last` behave like `find_first_opt` and
+`find_last_opt`, with the same requirement on the predicate, except they throw
+exceptions instead of returning options.
 
 Note that `find_first_opt` and `find_last_opt` return the key-value pair,
 not just the value.
