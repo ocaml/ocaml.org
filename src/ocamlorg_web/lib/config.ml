@@ -13,6 +13,13 @@ let v2_path = env_with_default "OCAMLORG_V2_PATH" "data/v2"
 (* MCP server endpoint (issue #3775). Off by default while it stabilises. *)
 let mcp_enabled = env_with_default "OCAMLORG_MCP_ENABLED" "false" |> to_bool
 
+(* The "docs-mcp" tool page documents the /mcp endpoint, which is itself gated
+   by [mcp_enabled] in the router. Keep the page in lock-step with the endpoint:
+   when the MCP server is disabled, neither the page, its sidebar link nor its
+   sitemap entry should appear. *)
+let tool_page_visible (p : Data.Tool_page.t) =
+  mcp_enabled || p.slug <> "docs-mcp"
+
 (* Per-IP rate limit on the /mcp route: [mcp_rate_limit] requests per
    [mcp_rate_window] seconds. Public no-auth endpoint, so this bounds agent
    fan-out on the shared service.

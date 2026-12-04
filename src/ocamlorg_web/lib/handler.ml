@@ -894,18 +894,12 @@ let resources _req =
 
 let tools req = Dream.redirect req ~code:307 Url.platform
 
-(* The "docs-mcp" tool page documents the /mcp endpoint, which is itself gated
-   by [Config.mcp_enabled] in the router. Keep the page in lock-step with the
-   endpoint: when the MCP server is disabled, neither the page nor its sidebar
-   link should appear. *)
-let tool_page_visible (p : Data.Tool_page.t) =
-  Config.mcp_enabled || p.slug <> "docs-mcp"
-
-let visible_tool_pages () = List.filter tool_page_visible Data.Tool_page.all
+let visible_tool_pages () =
+  List.filter Config.tool_page_visible Data.Tool_page.all
 
 let find_visible_tool_page slug =
   match Data.Tool_page.get_by_slug slug with
-  | Some p when tool_page_visible p -> Some p
+  | Some p when Config.tool_page_visible p -> Some p
   | _ -> None
 
 let tools_platform _req =

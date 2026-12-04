@@ -29,6 +29,10 @@ module Mcp_api_changes = Mcp_api_changes
 (* Exposed for tests: build results from check.ci.ocaml.org (#3847). *)
 module Package_health = Package_health
 
+(* Exposed for tests: the sitemap lists only the tool pages the site serves
+   (#4041). *)
+module Sitemap = Sitemap
+
 (* Exposed for tests: the /conferences/ocaml/** route and the middleware chain
    in front of it. *)
 let v2_assets_route = Router.v2_assets_route
