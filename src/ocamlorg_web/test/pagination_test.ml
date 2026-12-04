@@ -79,6 +79,35 @@ let test_render () =
        ~first_page:"/ocaml-planet?keyword=eio")
     [ 1; 2; 3 ]
 
+(* Query values are percent-encoded, so reserved characters keep their meaning
+   when the user follows a page link (issue #4094). *)
+let test_query_encoding () =
+  let value = "a&b+c#d \xc3\xa9" in
+  let html =
+    P.render
+      {
+        P.total_page_count = 3;
+        page_number = 2;
+        base_url = "/packages/search";
+        queries = [ ("q", value) ];
+      }
+  in
+  List.iter
+    (fun href ->
+      match index_from href 0 "q=" with
+      | None -> Alcotest.fail ("no q= in " ^ href)
+      | Some i ->
+          let encoded = String.sub href (i + 2) (String.length href - i - 2) in
+          Alcotest.(check bool)
+            ("no reserved character in " ^ href)
+            false
+            (String.exists (fun c -> String.contains "&+# " c) encoded);
+          Alcotest.(check string)
+            ("decodes back from " ^ href)
+            value
+            (Dream.from_percent_encoded encoded))
+    (hrefs html)
+
 let () =
   Alcotest.run "pagination"
     [
@@ -86,5 +115,6 @@ let () =
         [
           Alcotest.test_case "paginated_href" `Quick test_paginated_href;
           Alcotest.test_case "render" `Quick test_render;
+          Alcotest.test_case "query encoding" `Quick test_query_encoding;
         ] );
     ]

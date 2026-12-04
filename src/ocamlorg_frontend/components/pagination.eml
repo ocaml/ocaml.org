@@ -6,16 +6,18 @@ type t = {
 }
 
 (* Page 1 is linked without [p], so it has a single URL: [base_url], plus the
-   queries if there are any. Handlers treat a missing [p] as page 1. *)
+   queries if there are any. Handlers treat a missing [p] as page 1. Callers
+   pass query values decoded; they are percent-encoded here. *)
 let paginated_href ~base_url ~page ~queries =
   let params =
     (if page = 1 then [] else [ ("p", string_of_int page) ]) @ queries
   in
+  let encode (k, v) =
+    k ^ "=" ^ Dream.to_percent_encoded ~international:false v
+  in
   match params with
   | [] -> base_url
-  | _ ->
-    base_url ^ "?"
-    ^ String.concat "&" (List.map (fun (k, v) -> k ^ "=" ^ v) params)
+  | _ -> base_url ^ "?" ^ String.concat "&" (List.map encode params)
 
 let link ~base_url ~page ~current ~queries =
   let active_class = "border-2 border-current text-primary dark:text-dark-primary" in
