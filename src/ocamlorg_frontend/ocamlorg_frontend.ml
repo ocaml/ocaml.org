@@ -13,6 +13,7 @@ let academic_users = Academic_users.render
 let academic_institutions = Academic_institutions.render
 let is_ocaml_yet = Is_ocaml_yet.render
 let ocaml_planet = Ocaml_planet.render
+let ocaml_planet_too_many_filters = Ocaml_planet_too_many_filters.render
 let backstage = Backstage.render
 let backstage_entry = Backstage_entry.render
 let changelog = Changelog.render

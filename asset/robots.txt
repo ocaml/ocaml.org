@@ -18,23 +18,50 @@ Disallow: /
 
 User-agent: Amazonbot
 Disallow: /p/
+Disallow: /ocaml-planet?*q=
+Disallow: /ocaml-planet?*source=
+Disallow: /ocaml-planet?*author=
+Disallow: /ocaml-planet?*year=
+Disallow: /ocaml-planet?*keyword=
 
 User-agent: Bingbot
 Disallow: /p/
+Disallow: /ocaml-planet?*q=
+Disallow: /ocaml-planet?*source=
+Disallow: /ocaml-planet?*author=
+Disallow: /ocaml-planet?*year=
+Disallow: /ocaml-planet?*keyword=
 
 # A chinese search site
 # https://www-sogou-com.translate.goog/docs/help/webmasters.htm?_x_tr_sch=http&_x_tr_sl=la&_x_tr_tl=en&_x_tr_hl=en&_x_tr_pto=wapp#07
 User-agent: Sogou web spider
 Disallow: /p/
+Disallow: /ocaml-planet?*q=
+Disallow: /ocaml-planet?*source=
+Disallow: /ocaml-planet?*author=
+Disallow: /ocaml-planet?*year=
+Disallow: /ocaml-planet?*keyword=
 
 # A korean web search
 # https://naver.me/spd
 User-agent: Yeti
 Disallow: /p/
+Disallow: /ocaml-planet?*q=
+Disallow: /ocaml-planet?*source=
+Disallow: /ocaml-planet?*author=
+Disallow: /ocaml-planet?*year=
+Disallow: /ocaml-planet?*keyword=
 
-# Everything else is OK
+# Everything else is OK, except the OCaml Planet's search and filter URLs:
+# their combinations are unbounded, and each is a full render. A crawler with
+# its own group above ignores this one, so those groups repeat these lines.
 
 User-agent: *
 Allow: /
+Disallow: /ocaml-planet?*q=
+Disallow: /ocaml-planet?*source=
+Disallow: /ocaml-planet?*author=
+Disallow: /ocaml-planet?*year=
+Disallow: /ocaml-planet?*keyword=
 
 Sitemap: https://ocaml.org/sitemap.xml
