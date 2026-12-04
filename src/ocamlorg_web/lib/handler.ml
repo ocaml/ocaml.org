@@ -761,14 +761,13 @@ let ocaml_planet_page req f =
   let page_number, total_page_count, current_items =
     paginate ~req ~n:10 filtered
   in
-  let enc = Dream.to_percent_encoded in
   let pagination_info =
     Ocamlorg_frontend.Pagination.
       {
         total_page_count;
         page_number;
         base_url = Url.ocaml_planet;
-        queries = List.map (fun (k, v) -> (k, enc v)) all_params;
+        queries = all_params;
       }
   in
   Dream.html
@@ -1230,10 +1229,7 @@ let packages_search t req =
   in
   let total = List.length packages in
 
-  let search =
-    Dream.from_percent_encoded
-      (match Dream.query req "q" with Some search -> search | None -> "")
-  in
+  let search = Option.value ~default:"" (Dream.query req "q") in
 
   let page_number, total_page_count, current_items =
     paginate ~req ~n:50 packages
@@ -1266,8 +1262,6 @@ let packages_autocomplete_fragment t req =
       let* top_5 =
         packages |> List.take 5 |> prepare_search_result_packages t
       in
-
-      let search = Dream.from_percent_encoded search in
 
       Dream.html
         (Ocamlorg_frontend.packages_autocomplete_fragment ~search
