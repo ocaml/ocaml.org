@@ -13,6 +13,7 @@
   mcp_api_changes_test
   package_health_test
   v2_asset_test
+  sitemap_test
   mcp_find_module_test
   planet_search_test
   data_index_test
