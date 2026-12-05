@@ -107,16 +107,16 @@ module LightDarkModeSwitch = struct
             localStorage.setItem('theme', preference)
 
             if (preference === 'dark') {
-              document.body.classList.add("dark");
+              document.documentElement.classList.add("dark");
             } 
             if (preference === 'light') {
-              document.body.classList.remove("dark");
+              document.documentElement.classList.remove("dark");
             }
             if (preference === 'system') {
               if (this.isSystemDefaultDark) {
-                document.body.classList.add("dark");
+                document.documentElement.classList.add("dark");
               } else {
-                document.body.classList.remove("dark");
+                document.documentElement.classList.remove("dark");
               }
               localStorage.removeItem('theme')
               return

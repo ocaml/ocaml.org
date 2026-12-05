@@ -94,6 +94,13 @@ inner =
       <% | None -> ()); (match alternate with | Some { href; title; type_ } -> %>
       <link rel="alternate" href="<%s href %>" title="<%s title %>" type="<%s type_ %>">
       <% | None -> ()); %>
+      <script>
+        if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+          document.documentElement.classList.add("dark");
+        } else {
+          document.documentElement.classList.remove("dark");
+        }
+      </script>
       <link rel="icon" type="image/x-icon" href="<%s Ocamlorg_static.Asset.url "favicon.ico" %>">
       <link rel="manifest" href="/manifest.json">
       <% (match styles with | Some styles -> styles |> List.iter (fun style -> %>
@@ -117,13 +124,6 @@ inner =
     </head>
 
     <body>
-      <script>
-        if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-          document.body.classList.add("dark");
-        } else {
-          document.body.classList.remove("dark");
-        }
-      </script>
       <% if banner then ( %>
       <div class="relative bg-primary_dark text-white">
         <div class="mx-auto py-3 px-6 sm:px-16 max-w-6xl sm:text-center">
