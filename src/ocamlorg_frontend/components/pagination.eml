@@ -5,13 +5,17 @@ type t = {
   queries : ( string * string ) list;
 }
 
-let rec construct_query_string = function
-  | h :: t -> "&" ^ (fst h) ^ "=" ^ (snd h) ^ construct_query_string t
-  | [] -> ""
-
+(* Page 1 is linked without [p], so it has a single URL: [base_url], plus the
+   queries if there are any. Handlers treat a missing [p] as page 1. *)
 let paginated_href ~base_url ~page ~queries =
-  base_url ^ "?p=" ^ string_of_int page ^ (construct_query_string
-  queries)
+  let params =
+    if page = 1 then queries else ("p", string_of_int page) :: queries
+  in
+  match params with
+  | [] -> base_url
+  | _ ->
+    base_url ^ "?"
+    ^ String.concat "&" (List.map (fun (k, v) -> k ^ "=" ^ v) params)
 
 let link ~base_url ~page ~current ~queries =
   let active_class = "border-2 border-current text-primary dark:text-dark-primary" in
