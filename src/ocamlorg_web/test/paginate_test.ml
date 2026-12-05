@@ -20,9 +20,10 @@ let check_pages handler path last () =
   check handler (path ^ "?p=01") 404;
   check handler (path ^ "?p=" ^ string_of_int last) 200;
   check handler (path ^ "?p=" ^ string_of_int (last + 1)) 404;
-  List.iter
-    (fun p -> check handler (path ^ "?p=" ^ p) 404)
-    [ "0"; "-1"; "abc"; "1000000" ];
+  check handler (path ^ "?p=0") 404;
+  check handler (path ^ "?p=-1") 404;
+  check handler (path ^ "?p=abc") 404;
+  check handler (path ^ "?p=" ^ string_of_int max_int) 404;
   check handler (path ^ "?p=1&p=1") 404
 
 (* The mockup state has no package, so the search lists none, on page 1. *)
