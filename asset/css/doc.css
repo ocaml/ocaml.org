@@ -429,7 +429,7 @@ span.sign-expand.open::before {
 
 }
 
-body.dark .source_container {
+.dark .source_container {
   /* dark gruvbox theme colors */
   --bg_h: #1d2021;
   --bg:   #282828;
