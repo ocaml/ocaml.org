@@ -180,10 +180,7 @@ let events _req =
        ?recurring_event_type ?recurring_event_location ~upcoming_event_types
        ~recurring_event_types upcoming_event_locations recurring_event_locations)
 
-(* Each page has one canonical URL: omit [p] for page 1 and use a single
-   decimal [p] for later pages. An explicit [p=1] also serves page 1,
-   including when there are no items. Invalid requests return [None], which
-   callers turn into a 404 (issue #4093). *)
+(* The canonical URL for page 1 omits [p]. We still accept [p=1]. *)
 let paginate ~req ~n items : (int * int * 'a list) option =
   let items_per_page = n in
   let item_count = List.length items in
@@ -195,7 +192,7 @@ let paginate ~req ~n items : (int * int * 'a list) option =
     match Dream.queries req "p" with
     | [] -> Some 1
     | [ p ] -> (
-        (* Round-trip through decimal to reject URL aliases such as [p=01]. *)
+        (* Parsing alone would accept "01" and "0x1" as other URLs for page 1. *)
         match int_of_string_opt p with
         | Some page when valid page && string_of_int page = p -> Some page
         | _ -> None)
