@@ -180,22 +180,22 @@ let events _req =
        ?recurring_event_type ?recurring_event_location ~upcoming_event_types
        ~recurring_event_types upcoming_event_locations recurring_event_locations)
 
-(* The page requested by [p], or [None] when [p] names no page. Without [p], the
-   page is 1. Otherwise [p] must be the decimal form of a page number between 1
-   and the number of pages; a list with no items still has a page 1. Callers
-   answer [None] with a 404 (issue #4093). *)
-let paginate ~req ~n items =
+(* Each page has one canonical URL: omit [p] for page 1 and use a single
+   decimal [p] for later pages. An explicit [p=1] also serves page 1,
+   including when there are no items. Invalid requests return [None], which
+   callers turn into a 404 (issue #4093). *)
+let paginate ~req ~n items : (int * int * 'a list) option =
   let items_per_page = n in
+  let item_count = List.length items in
   let number_of_pages =
-    int_of_float
-      (Float.ceil
-         (float_of_int (List.length items) /. float_of_int items_per_page))
+    if item_count = 0 then 0 else 1 + ((item_count - 1) / items_per_page)
   in
   let valid page = 1 <= page && page <= max 1 number_of_pages in
   let page =
     match Dream.queries req "p" with
     | [] -> Some 1
     | [ p ] -> (
+        (* Round-trip through decimal to reject URL aliases such as [p=01]. *)
         match int_of_string_opt p with
         | Some page when valid page && string_of_int page = p -> Some page
         | _ -> None)
