@@ -9,7 +9,7 @@ type t = {
    queries if there are any. Handlers treat a missing [p] as page 1. *)
 let paginated_href ~base_url ~page ~queries =
   let params =
-    (if page = 1 then [] else [ ("p", string_of_int page) ]) @ queries
+    if page = 1 then queries else ("p", string_of_int page) :: queries
   in
   match params with
   | [] -> base_url
