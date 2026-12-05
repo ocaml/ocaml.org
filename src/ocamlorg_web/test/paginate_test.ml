@@ -19,9 +19,11 @@ let check_pages handler path last () =
   check handler (path ^ "?p=1") 200;
   check handler (path ^ "?p=" ^ string_of_int last) 200;
   check handler (path ^ "?p=" ^ string_of_int (last + 1)) 404;
+  (* Leading zeros would give crawlers another URL for the same page. *)
+  check handler (path ^ "?p=01") 404;
   List.iter
     (fun p -> check handler (path ^ "?p=" ^ p) 404)
-    [ "0"; "-1"; "abc"; "01"; "1000000" ];
+    [ "0"; "-1"; "abc"; "1000000" ];
   check handler (path ^ "?p=1&p=1") 404
 
 (* The mockup state has no package, so the search lists none, on page 1. *)
