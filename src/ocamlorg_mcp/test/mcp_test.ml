@@ -185,6 +185,101 @@ let test_rate_limit_hard_cap () =
   done;
   Alcotest.(check bool) "table never exceeds cap" true (Rl.entries t <= 4)
 
+(* Run [f], and return its result and the messages it logged as warnings, oldest
+   first. *)
+let warnings f =
+  let messages = ref [] in
+  let report _ level ~over k msgf =
+    msgf (fun ?header:_ ?tags:_ fmt ->
+        Format.kasprintf
+          (fun s ->
+            if level = Logs.Warning then messages := s :: !messages;
+            over ();
+            k ())
+          fmt)
+  in
+  let old_reporter = Logs.reporter () and old_level = Logs.level () in
+  let restore () =
+    Logs.set_reporter old_reporter;
+    Logs.set_level old_level
+  in
+  Logs.set_reporter { Logs.report };
+  Logs.set_level (Some Logs.Warning);
+  let result = Fun.protect ~finally:restore f in
+  (result, List.rev !messages)
+
+(* The warning logged by a limiter of 1 request per 60 s. *)
+let rate_limit_warning ip ~retry ~rejected =
+  Printf.sprintf
+    "MCP rate limit: %s exceeded 1 requests / 60 s; rejecting until the window \
+     resets in %d s (%d rejected so far)"
+    ip retry rejected
+
+(* A bucket logs its first rejection in a window, and no other, so that a client
+   over its limit cannot flood the log. Every rejection is counted. *)
+let test_rate_limit_warning () =
+  let t = Rl.create ~max_requests:1 ~window_seconds:60. () in
+  let request now ip = ignore (Rl.check t ~now ~ip) in
+  let (), logged =
+    warnings (fun () ->
+        request 0. "a";
+        request 1. "a";
+        request 2. "a";
+        request 2. "b";
+        request 10. "b";
+        request 61. "a";
+        request 62.5 "a")
+  in
+  let expected =
+    [
+      rate_limit_warning "a" ~retry:59 ~rejected:1;
+      rate_limit_warning "b" ~retry:52 ~rejected:3;
+      rate_limit_warning "a" ~retry:59 ~rejected:4;
+    ]
+  in
+  Alcotest.(check (list string)) "once per bucket and window" expected logged;
+  Alcotest.(check int) "every rejection counted" 4 (Rl.rejected t);
+  Alcotest.(check int) "buckets over limit" 1 (Rl.over_limit t ~now:62.5)
+
+(* Over the limit, the middleware answers 429 with [Retry-After] rounded up and
+   a JSON-RPC error, and the warning names the client: the rightmost
+   [X-Forwarded-For] entry when the limiter trusts it, not the proxy. *)
+let test_rate_limit_response () =
+  let clock = ref 0. in
+  let t = Rl.create ~trust_xff:true ~max_requests:1 ~window_seconds:60. () in
+  let handler =
+    Rl.middleware ~now:(fun () -> !clock) t (fun _ -> Dream.respond "ok")
+  in
+  let headers = [ ("X-Forwarded-For", "10.0.0.1, 203.0.113.7") ] in
+  let post () = Dream.test handler (Dream.request ~headers "") in
+  let (first, second, third), logged =
+    warnings (fun () ->
+        let first = post () in
+        clock := 29.5;
+        let second = post () in
+        (first, second, post ()))
+  in
+  let status response = Dream.status_to_int (Dream.status response) in
+  Alcotest.(check int) "first passes" 200 (status first);
+  Alcotest.(check int) "second limited" 429 (status second);
+  Alcotest.(check int) "third limited" 429 (status third);
+  let header name = Option.value ~default:"" (Dream.header second name) in
+  check_string "Retry-After, rounded up" "31" (header "Retry-After");
+  check_string "Content-Type" "application/json" (header "Content-Type");
+  let body = Yojson.Safe.from_string (Lwt_main.run (Dream.body second)) in
+  let field path = List.fold_left (fun j k -> member_exn k j) body path in
+  let json path = Yojson.Safe.to_string (field path) in
+  check_string "jsonrpc" {|"2.0"|} (json [ "jsonrpc" ]);
+  Alcotest.(check bool) "null id" true (member "id" body = Some `Null);
+  check_string "code" "-32000" (json [ "error"; "code" ]);
+  let message = {|"Rate limit exceeded: retry after 31 seconds"|} in
+  check_string "message" message (json [ "error"; "message" ]);
+  check_string "retry_after" "31" (json [ "error"; "data"; "retry_after" ]);
+  Alcotest.(check int) "rejections counted" 2 (Rl.rejected t);
+  Alcotest.(check int) "buckets over limit" 1 (Rl.over_limit t ~now:29.5);
+  let expected = [ rate_limit_warning "203.0.113.7" ~retry:31 ~rejected:1 ] in
+  Alcotest.(check (list string)) "one warning" expected logged
+
 (* --- Cache (Phase 2): bounded FIFO + TTL, time injected. --- *)
 
 module C = Ocamlorg_mcp.Cache
@@ -555,6 +650,8 @@ let () =
           Alcotest.test_case "reset" `Quick test_rate_limit_reset;
           Alcotest.test_case "bounded" `Quick test_rate_limit_bounded;
           Alcotest.test_case "hard cap" `Quick test_rate_limit_hard_cap;
+          Alcotest.test_case "warning" `Quick test_rate_limit_warning;
+          Alcotest.test_case "429 response" `Quick test_rate_limit_response;
         ] );
       ( "cache",
         [
