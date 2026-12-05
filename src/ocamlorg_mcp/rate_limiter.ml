@@ -40,7 +40,8 @@ type t = {
       (* Honour [X-Forwarded-For] for the bucket key. Only safe when a trusted
          edge proxy sets or sanitises the header; off by default. *)
   table : (string, window) Hashtbl.t;
-  mutable last_sweep : float; (* last time [sweep_expired] ran, to amortise it *)
+  mutable last_sweep : float;
+      (* last time [sweep_expired] ran, to amortise it *)
   mutable rejected : int; (* requests rejected since startup *)
 }
 
