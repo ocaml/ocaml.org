@@ -2,6 +2,7 @@
  (names
   graphql_test
   data_views_test
+  paginate_test
   mcp_doc_html_test
   mcp_transport_test
   mcp_tools_test

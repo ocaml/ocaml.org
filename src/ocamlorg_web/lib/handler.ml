@@ -180,22 +180,29 @@ let events _req =
        ?recurring_event_type ?recurring_event_location ~upcoming_event_types
        ~recurring_event_types upcoming_event_locations recurring_event_locations)
 
-let paginate ~req ~n items =
+(* The canonical URL for page 1 omits [p]. We still accept [p=1]. *)
+let paginate ~req ~n items : (int * int * 'a list) option =
   let items_per_page = n in
-  let page =
-    Option.bind (Dream.query req "p") int_of_string_opt
-    |> Option.value ~default:1
-  in
+  let item_count = List.length items in
   let number_of_pages =
-    int_of_float
-      (Float.ceil
-         (float_of_int (List.length items) /. float_of_int items_per_page))
+    if item_count = 0 then 0 else 1 + ((item_count - 1) / items_per_page)
   in
-  let current_items =
+  let valid page = 1 <= page && page <= max 1 number_of_pages in
+  let page =
+    match Dream.queries req "p" with
+    | [] -> Some 1
+    | [ p ] -> (
+        (* Parsing alone would let "01" and "0x1" be other URLs for page 1. *)
+        match int_of_string_opt p with
+        | Some page when valid page && string_of_int page = p -> Some page
+        | _ -> None)
+    | _ -> None
+  in
+  let items_of_page page =
     let skip = items_per_page * (page - 1) in
     items |> List.drop skip |> List.take items_per_page
   in
-  (page, number_of_pages, current_items)
+  Option.map (fun page -> (page, number_of_pages, items_of_page page)) page
 
 let query_param ~name value =
   match value with None -> [] | Some v -> [ (name, v) ]
@@ -206,7 +213,7 @@ let learn_documents_search req =
     Data.Tutorial.search_documents (q |> Option.value ~default:"")
   in
   let total = List.length search_results in
-  let page_number, total_page_count, current_items =
+  let</>? page_number, total_page_count, current_items =
     paginate ~req ~n:50 search_results
   in
   let pagination_info =
@@ -243,7 +250,7 @@ let backstage req =
           Data.Backstage.all
   in
 
-  let page_number, total_page_count, current_backstage_entries =
+  let</>? page_number, total_page_count, current_backstage_entries =
     paginate ~req ~n:50 backstage_entries
   in
   let pagination_info =
@@ -288,7 +295,7 @@ let changelog req =
           Data.Changelog.all
   in
 
-  let page_number, total_page_count, current_changelog_entries =
+  let</>? page_number, total_page_count, current_changelog_entries =
     paginate ~req ~n:50 changelog_entries
   in
   let pagination_info =
@@ -428,7 +435,7 @@ let academic_institutions req =
       users
   in
   let number_of_institutions = List.length filtered_institutions in
-  let page_number, total_page_count, institutions =
+  let</>? page_number, total_page_count, institutions =
     paginate ~req ~n:10 filtered_institutions
   in
   let pagination_info =
@@ -758,7 +765,7 @@ let ocaml_planet_page req f =
         (v, set_category v, selected))
       [ "All"; "Article"; "Video" ]
   in
-  let page_number, total_page_count, current_items =
+  let</>? page_number, total_page_count, current_items =
     paginate ~req ~n:10 filtered
   in
   let enc = Dream.to_percent_encoded in
@@ -793,7 +800,7 @@ let ocaml_planet req =
   else ocaml_planet_page req (planet_filters req)
 
 let news req =
-  let page_number, total_page_count, current_items =
+  let</>? page_number, total_page_count, current_items =
     paginate ~req ~n:10 Data.News.all
   in
   let pagination_info =
@@ -1229,7 +1236,7 @@ let packages_search t req =
       (match Dream.query req "q" with Some search -> search | None -> "")
   in
 
-  let page_number, total_page_count, current_items =
+  let</>? page_number, total_page_count, current_items =
     paginate ~req ~n:50 packages
   in
   let pagination_info =
