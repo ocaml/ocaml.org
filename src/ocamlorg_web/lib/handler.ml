@@ -192,7 +192,7 @@ let paginate ~req ~n items : (int * int * 'a list) option =
     match Dream.queries req "p" with
     | [] -> Some 1
     | [ p ] -> (
-        (* Parsing alone would accept "01" and "0x1" as other URLs for page 1. *)
+        (* Parsing alone would let "01" and "0x1" be other URLs for page 1. *)
         match int_of_string_opt p with
         | Some page when valid page && string_of_int page = p -> Some page
         | _ -> None)
