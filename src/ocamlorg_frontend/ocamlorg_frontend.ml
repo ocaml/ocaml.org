@@ -30,6 +30,7 @@ let learn = Learn.render
 let news = News.render
 let news_post = News_post.render
 let not_found = Not_found.render
+let internal_error = Internal_error.render
 let package_documentation_not_found = Package_documentation_not_found.render
 let package_documentation = Package_documentation.render
 let package_overview = Package_overview.render
