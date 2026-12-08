@@ -24,6 +24,11 @@
   }
 }
 
+html.dark {
+  @apply bg-dark-background;
+  color-scheme: dark;
+}
+
 body {
   @apply bg-sand dark:bg-dark-background text-title dark:text-dark-title;
   font-family: "Inter", sans-serif;
