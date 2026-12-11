@@ -126,8 +126,8 @@ access the relevant object, modify it, and save it back:</p>
 <span class="giallo-l"></span>
 <span class="giallo-l"><span>gitlab</span><span class="z-5">-</span><span>ctl reconfigure</span></span></code></pre><h2><a href="https://mort.io/rss.xml#hook-up-to-github" class="zola-anchor" aria-label="Anchor link for: hook-up-to-github">Hook up to GitHub</a></h2>
 <p>Per
-<a href="https://docs.gitlab.com/ce/integration/omniauth.html#initial-omniauth-configuration" rel="external">https://docs.gitlab.com/ce/integration/omniauth.html#initial-omniauth-configuration</a> and
-<a href="https://docs.gitlab.com/ce/integration/github.html" rel="external">https://docs.gitlab.com/ce/integration/github.html</a>:</p>
+<a href="https://docs.gitlab.com/integration/omniauth/" rel="external">https://docs.gitlab.com/integration/omniauth/> and
+<a href="https://docs.gitlab.com/integration/github/" rel="external">https://docs.gitlab.com/ce/integration/github.html</a>:</p>
 <p>Edit via <code>sudo docker exec -it gitlab /bin/bash</code>:</p>
 <pre class="giallo z-code"><code data-lang="shellscript"><span class="giallo-l"><span class="z-1">root@gitlab:/#</span><span class="z-2"> vi /etc/gitlab/gitlab.rb</span></span></code></pre><pre class="giallo z-code"><code data-lang="ruby"><span class="giallo-l"><span>gitlab_rails[</span><span class="z-2">'omniauth_enabled'</span><span>]</span><span class="z-5"> =</span><span class="z-7"> true</span></span>
 <span class="giallo-l"><span>gitlab_rails[</span><span class="z-2">'omniauth_allow_single_sign_on'</span><span>]</span><span class="z-5"> =</span><span> [</span><span class="z-2">'saml'</span><span>,</span><span class="z-2"> 'github'</span><span>]</span></span>
