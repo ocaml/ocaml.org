@@ -1,3 +1,37 @@
+- title: "Compiling OxCaml to LLVM through MLIR \xB7 FUN OCaml 2027"
+  url: https://www.youtube.com/watch/aQ27kHpNGd4?version=3
+  thumbnail: https://i2.ytimg.com/vi/aQ27kHpNGd4/hqdefault.jpg
+  description: "Can OCaml compile through MLIR and LLVM? Moonshot, an experimental
+    fork of OxCaml, translates the typed AST into a custom MLIR dialect and lowers
+    it to LLVM, keeping types, layouts and modes all the way down, for things like
+    unboxed floats and auto-vectorization.\nDeval Gupta and Vishruth Thimmaiah present
+    \"Compiling OxCaml with MLIR\" at FUN OCaml 2027.\n\nFUN OCaml 2027 is the OCaml
+    conference in Bengaluru, India: MLR Convention Centre, January 25\u201326, 2027.
+    Day 1: keynote and talks, live-streamed. Day 2: hands-on workshops.\nDetails:
+    https://fun-ocaml.com/2027/oxcaml-mlir/\nRegister (\u20B91,000, food & drinks
+    included): https://fun-ocaml.com\n\n#OCaml #MLIR #LLVM #Shorts"
+  published: 2026-12-13T04:30:41+00:00
+  author_name: FUN OCaml
+  author_uri: https://www.youtube.com/channel/UC3TI-fmhJ_g3_n9fHaXGZKA
+  source_link: https://www.youtube.com/feeds/videos.xml?channel_id=UC3TI-fmhJ_g3_n9fHaXGZKA
+  source_title: FUN OCaml
+- title: "Build your own blog in OCaml with YOCaml \xB7 FUN OCaml 2027"
+  url: https://www.youtube.com/watch/oGih3ouxXWo?version=3
+  thumbnail: https://i4.ytimg.com/vi/oGih3ouxXWo/hqdefault.jpg
+  description: "How do you build a blog in OCaml? With YOCaml, a static site generator
+    popular in the OCaml community. In this hands-on workshop you set up the project,
+    use existing data models, create your own, and leave with a blog that is easy
+    to host.\nXavier Van de Woestyne runs the workshop \"Your OCaml's Blog Using YOCaml\"
+    at FUN OCaml 2027.\n\nFUN OCaml 2027 is the OCaml conference in Bengaluru, India:
+    MLR Convention Centre, January 25\u201326, 2027. Day 1: keynote and talks, live-streamed.
+    Day 2: hands-on workshops.\nDetails: https://fun-ocaml.com/2027/yocaml-workshop/\nRegister
+    (\u20B91,000, food & drinks included): https://fun-ocaml.com\n\n#OCaml #StaticSiteGenerator
+    #YOCaml #Shorts"
+  published: 2026-12-12T04:30:44+00:00
+  author_name: FUN OCaml
+  author_uri: https://www.youtube.com/channel/UC3TI-fmhJ_g3_n9fHaXGZKA
+  source_link: https://www.youtube.com/feeds/videos.xml?channel_id=UC3TI-fmhJ_g3_n9fHaXGZKA
+  source_title: FUN OCaml
 - title: Where will OCaml hackers be in 2027? FUN OCaml, Bengaluru
   url: https://www.youtube.com/watch/2Z8QIMOG-OQ?version=3
   thumbnail: https://i3.ytimg.com/vi/2Z8QIMOG-OQ/hqdefault.jpg
