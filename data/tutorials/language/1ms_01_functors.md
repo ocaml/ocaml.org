@@ -26,6 +26,7 @@ mkdir funkt; cd funkt
 
 Place the following in the file **`dune-project`**:
 
+<!-- $MDX file=examples/functors/1-empty/dune-project -->
 ```lisp
 (lang dune 3.7)
 (package (name funkt))
@@ -33,6 +34,7 @@ Place the following in the file **`dune-project`**:
 
 The content of the file **`dune`** should be this:
 
+<!-- $MDX file=examples/functors/1-empty/dune -->
 ```lisp
 (executable
   (name funkt)
@@ -50,6 +52,8 @@ The standard library contains a [`Set`](/manual/api/Set.html) module which is de
 
 To create a set module for a given element type (which allows you to use the provided type and its associated [functions](/manual/api/Set.S.html)), it's necessary to use the functor `Set.Make` provided by the `Set` module. Here is a simplified version of `Set`'s interface:
 
+<!-- Signature excerpt, not a compilable fragment. -->
+<!-- $MDX skip -->
 ```ocaml
 module type OrderedType = sig
   type t
@@ -70,6 +74,8 @@ Here is how this reads (starting from the bottom, then going up):
 Here is an example of how to use `Set.Make`:
 
 **`funkt.ml`**
+
+<!-- $MDX file=examples/functors/2-string-compare/funkt.ml -->
 ```ocaml
 module StringCompare = struct
   type t = string
@@ -89,6 +95,8 @@ another type, here `string`. If that other type is also called `t`, the compiler
 will trigger an error _“The type abbreviation t is cyclic”_. This can be worked
 around by adding the `nonrec` keyword to the type definition, like this:
 
+<!-- Fragment: only valid where another type t is in scope. -->
+<!-- $MDX skip -->
 ```ocaml
 type nonrec t = t
 ```
@@ -121,6 +129,8 @@ When you run `opam exec -- dune exec funkt`, it doesn't do anything, but it shou
 Let's add some code to `funkt.ml` so that it does something.
 
 **`funkt.ml`**
+
+<!-- $MDX file=examples/functors/3-input-lines/funkt.ml -->
 ```ocaml
 module StringSet = Set.Make(String)
 
@@ -139,14 +149,15 @@ Here is how this code works:
 
 The functions `StringSet.of_list` and `StringSet.iter` are available in the functor's application result.
 
-```shell
+<!-- $MDX dir=examples/functors/3-input-lines -->
+```sh
 $ opam exec -- dune exec funkt < dune
 executable
+funkt
 libraries
 name
 public_name
 str
-funkt
 ```
 
 There are no duplicates in a `Set`. Therefore, the string `"funkt"` is only displayed once, although it appears twice in the `dune` file.
@@ -156,6 +167,8 @@ There are no duplicates in a `Set`. Therefore, the string `"funkt"` is only disp
 Using the `include` statement, here is an alternate way to expose the module created by `Set.Make(String)`:
 
 **`funkt.ml`**
+
+<!-- $MDX file=examples/functors/4-string-set/funkt.ml -->
 ```ocaml
 module String = struct
   include String
@@ -303,6 +316,8 @@ Advanced Module Systems, ICFP 2000
 Here is a new version of the `funkt` program:
 
 **`funkt.ml`**
+
+<!-- $MDX file=examples/functors/5-iter-print/funkt.ml -->
 ```ocaml
 module StringSet = Set.Make(String)
 
@@ -334,6 +349,8 @@ Check the program's behaviour using `opam exec -- dune exec funkt < dune`.
 Here is a refactoring of the module `IterPrint` to use dependency injection:
 
 **`iterPrint.ml`**
+
+<!-- $MDX file=examples/functors/6-inject-list/iterPrint.ml -->
 ```ocaml
 module type Iterable = sig
   type 'a t
@@ -355,6 +372,8 @@ The module `IterPrint` is refactored into a functor that takes a module providin
 **Note**: An OCaml file (`.ml`) defines a module, not a functor. Functors must be embedded inside modules. It is customary to call the functor `Make`. This allows writing `module IntSet = Set.Make(Int)`.
 
 **`funkt.ml`**
+
+<!-- $MDX file=examples/functors/6-inject-list/funkt.ml -->
 ```ocaml
 module StringSet = Set.Make(String)
 module IterPrint = IterPrint.Make(List)
@@ -375,6 +394,8 @@ The dependency `List` is _injected_ when compiling the module `Funkt`. Observe t
 Now, replacing the implementation of `iter` inside `IterListPrint` is no longer a refactoring; it is another functor application with another dependency. Here, [`Array`](/manual/api/Array.html) replaces `List`:
 
 **`funkt.ml`**
+
+<!-- $MDX file=examples/functors/7-inject-array/funkt.ml -->
 ```ocaml
 module StringSet = Set.Make(String)
 module IterPrint = IterPrint.Make(Array)
@@ -399,6 +420,7 @@ The `with type` constraint unifies types within a functor's parameter and result
 
 Naively, we might have defined `Iter.Make` as follows:
 
+<!-- $MDX file=examples/functors/8-naive-error/iterPrint.ml,part=1 -->
 ```ocaml
 module Make(Dep: Iterable) : S = struct
   type 'a t = 'a Dep.t
@@ -410,7 +432,10 @@ If the function `f` isn't used, the project compiles without error.
 
 However, since `Make` is invoked to create module `IterPrint` in `funkt.ml`, the project fails to compile with the following error message:
 
-```shell
+<!-- $MDX dir=examples/functors/8-naive-error -->
+```sh
+$ opam exec -- dune build
+File "funkt.ml", lines 5-9, characters 2-23:
 5 | ..stdin
 6 |   |> In_channel.input_lines
 7 |   |> List.concat_map Str.(split (regexp "[ \t.,;:()]+"))
@@ -418,12 +443,14 @@ However, since `Make` is invoked to create module `IterPrint` in `funkt.ml`, the
 9 |   |> StringSet.elements
 Error: This expression has type string list
        but an expression was expected of type string IterPrint.t
+[1]
 ```
 
 Outside the functor, it is not known that `type 'a t` is set to `Dep.t`. In `funkt.ml`, `IterPrint.t` appears as an abstract type exposed by the result of `Make`. This is why the `with type` constraint is needed. It propagates the knowledge that `IterPrint.t` is the same type as `Dep.t` (`List.t` in this case).
 
 The type constrained using `with type` isn't shadowed by definitions within the functor body. In the example, the `Make` functor can be redefined as follows:
 
+<!-- $MDX file=examples/functors/9-local-type/iterPrint.ml,part=1 -->
 ```ocaml
 module Make(Dep: Iterable) : S with type 'a t := 'a Dep.t = struct
   type 'a t = LocalType
@@ -447,15 +474,22 @@ In this example, we extend `List` and [`Array`](/manual/api/Array.html) modules 
 Create a fresh directory with the following files:
 
 **`dune-project`**
+
+<!-- $MDX file=examples/functors/10-scan-left-utop/dune-project -->
 ```lisp
 (lang dune 3.7)
 ```
+
 **`dune`**
+
+<!-- $MDX file=examples/functors/10-scan-left-utop/dune -->
 ```lisp
 (library (name scanLeft))
 ```
 
 **`scanLeft.ml`**
+
+<!-- $MDX file=examples/functors/10-scan-left-utop/scanLeft.ml -->
 ```ocaml
 module type LeftFoldable = sig
   type 'a t
@@ -478,11 +512,14 @@ end
 ```
 
 Run the `dune utop` command. Once inside the toplevel, enter the following commands.
+
+<!-- $MDX env=functors-scan-left -->
 ```ocaml
 # module Array = struct
     include Stdlib.Array
     include ScanLeft.Make(Stdlib.Array)
   end;;
+...
 
 # module List = struct
     include List
@@ -491,21 +528,24 @@ Run the `dune utop` command. Once inside the toplevel, enter the following comma
       let of_list = Fun.id
     end)
   end;;
+...
 
 # Array.init 10 Fun.id |> Array.scan_left ( + ) 0;;
-- : int array = [|0; 1; 3; 6; 10; 15; 21; 28; 36; 45|]
+- : int Stdlib.Array.t = [|0; 1; 3; 6; 10; 15; 21; 28; 36; 45|]
 
 # List.init 10 Fun.id |> List.scan_left ( + ) 0;;
 - : int list = [0; 1; 3; 6; 10; 15; 21; 28; 36; 45]
 ```
 
-Modules `Array` and `List` appear augmented with `Array.scan_left` and `List.scan_left`. For brevity, the output of the first two toplevel commands is not shown here.
+Modules `Array` and `List` appear augmented with `Array.scan_left` and `List.scan_left`. For brevity, the output of the first two toplevel commands is elided.
 
 ## Initialisation of Stateful Modules
 
 Modules can hold a state. Functors can provide a means to initialise stateful modules. As an example of such, here is a possible way to handle random number generation seeds as a state:
 
 **`random.ml`**
+
+<!-- $MDX file=examples/functors/11-random/random.ml -->
 ```ocaml
 module type SeedType = sig
   val v : int array
@@ -547,12 +587,16 @@ end
 
 Create this file and launch `utop`.
 
+<!-- $MDX env=functors-random -->
 ```ocaml
 # #mod_use "random.ml";;
+...
 
 # module R1 = Random.Make(struct let v = [|0; 1; 2; 3|] end);;
+module R1 : Random.S
 
 # module R2 = Random.Make(struct let v = [|0; 1; 2; 3|] end);;
+module R2 : Random.S
 
 # R1.bits ();;
 - : int = 75783189

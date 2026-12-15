@@ -27,16 +27,53 @@
  (action
   (run sh %{project_root}/tool/check-mdx-coverage.sh dune ../exercises/dune)))
 
+; The tests run Dune inside Dune. Keep its messages uncoloured whatever the
+; environment says (CI sets CLICOLOR_FORCE=1), since the expected output in
+; the tutorials is plain text.
+
+(env
+ (_
+  (env-vars
+   (CLICOLOR_FORCE 0))))
+
+; Tutorial steps whose files are shown but whose commands are not run are
+; still built, so their code is known to compile. Directories ending in
+; -error fail on purpose (their tutorial shows the error), and those ending
+; in -utop are only loaded into a toplevel by a prelude in examples/preludes/,
+; which builds their libraries; they need not build as a whole. A section
+; whose tutorials gain step projects must be added to the deps below, or its
+; steps are silently not built; its mdx stanza also needs
+; (data_only_dirs examples) and (deps (sandbox always) (source_tree examples)),
+; as getting-started has.
+
+(rule
+ (alias runtest)
+ (deps
+  (sandbox always)
+  (source_tree getting-started/examples)
+  (source_tree guides/examples)
+  (source_tree language/examples))
+ (action
+  (system
+   "for p in */examples/*/*/dune-project; do d=${p%/dune-project}; case $d in *-error|*-utop) continue;; esac; (cd $d && dune build --root . 2>&1) || { echo \"in $d\"; exit 1; }; done")))
+
 (subdir
  getting-started
+ (data_only_dirs examples)
  (rule
   (copy ../real_paths.ml real_paths.ml))
  (mdx
   (files
    1_00_install_OCaml.md
    1_01_a_tour_of_ocaml.md
+   1_02_your_first_ocaml_program.md
    3_03_ocaml_playground.md)
-  (preludes real_paths.ml)
+  (deps
+   (sandbox always)
+   (source_tree examples))
+  (preludes
+   real_paths.ml
+   (env first-program-en examples/preludes/first-program-en.ml))
   (libraries unix)))
 
 (subdir
@@ -58,6 +95,11 @@
 
 (subdir
  language
+ (data_only_dirs examples)
+ ; The functors tutorial runs `#mod_use "random.ml"` from the toplevel, whose
+ ; working directory is this one.
+ (rule
+  (copy examples/functors/11-random/random.ml random.ml))
  (rule
   (copy ../real_paths.ml real_paths.ml))
  (mdx
@@ -66,7 +108,10 @@
    0it_01_basic_datatypes.md
    0it_05_labels.md
    0it_06_imperative.md
+   1ms_00_modules.md
+   1ms_01_functors.md
    1ms_02_first_class_modules.md
+   1ms_03_dune.md
    3ds_00_options.md
    3ds_03_sets.md
    3ds_04_hashtbl.md
@@ -74,5 +119,14 @@
    4ad_00_metaprogramming.md
    4ad_01_operators.md
    5rt_00_memory_representation.md)
-  (preludes real_paths.ml)
+  (deps
+   (sandbox always)
+   (source_tree examples)
+   random.ml)
+  (preludes
+   real_paths.ml
+   (env modules-exeter examples/preludes/modules-exeter.ml)
+   (env functors-scan-left examples/preludes/functors-scan-left.ml)
+   (env dune-wrapped examples/preludes/dune-wrapped.ml)
+   (env dune-unwrapped examples/preludes/dune-unwrapped.ml))
   (libraries unix)))
