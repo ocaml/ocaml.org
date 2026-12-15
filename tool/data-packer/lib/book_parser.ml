@@ -1,7 +1,11 @@
 (* Book parser - adapted from ood-gen/lib/book.ml *)
 
 open Import
-open Types.Book
+open Data_intf.Book
+
+type difficulty = Data_intf.Book.difficulty
+type link = [%import: Data_intf.Book.link] [@@deriving of_yaml]
+type t = Data_intf.Book.t
 
 let difficulty_of_string = function
   | "beginner" -> Ok Beginner
@@ -27,9 +31,40 @@ type metadata = {
   difficulty : difficulty;
   pricing : string;
 }
-[@@deriving of_yaml, stable_record ~version:t ~add:[ body_md; body_html ]]
+[@@deriving of_yaml]
 
-let of_metadata m = metadata_to_t m
+let of_metadata ~body_md ~body_html
+    ({
+       title;
+       slug;
+       description;
+       recommendation;
+       authors;
+       language;
+       published;
+       cover;
+       isbn;
+       links;
+       difficulty;
+       pricing;
+     } :
+      metadata) : t =
+  {
+    title;
+    slug;
+    description;
+    recommendation;
+    authors;
+    language;
+    published;
+    cover;
+    isbn;
+    links;
+    difficulty;
+    pricing;
+    body_md;
+    body_html;
+  }
 
 let decode (fpath, (head, body)) =
   let metadata =
@@ -44,5 +79,5 @@ let decode (fpath, (head, body)) =
 let all () =
   Utils.map_md_files decode "books/*.md"
   |> Stdlib.List.sort (fun (b1 : t) (b2 : t) ->
-         (* Sort the books by reversed publication date. *)
-         Stdlib.String.compare b2.published b1.published)
+      (* Sort the books by reversed publication date. *)
+      Stdlib.String.compare b2.published b1.published)

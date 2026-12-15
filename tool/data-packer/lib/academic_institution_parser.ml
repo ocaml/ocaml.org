@@ -2,7 +2,7 @@
    ood-gen/lib/academic_institution.ml *)
 
 open Import
-include Ptime_bin_prot (* Brings in shadowed Ptime module with bin_io *)
+open Data_intf.Academic_institution
 
 (* Intermediate type for YAML parsing - last_check is string *)
 type course_metadata = {
@@ -13,15 +13,15 @@ type course_metadata = {
   enrollment : string option;
   last_check : string option;
   year : int;
-  description : string option;
-  lecture_notes : bool option;
-  exercises : bool option;
-  video_recordings : bool option;
+  description : string; [@default ""]
+  lecture_notes : bool; [@default false]
+  exercises : bool; [@default false]
+  video_recordings : bool; [@default false]
 }
 [@@deriving of_yaml]
 
 (* Import the course type from Types (which has bin_io) *)
-type course = [%import: Data_intf.Academic_institution.course] [@@deriving show]
+type course = Data_intf.Academic_institution.course
 
 let course_metadata_to_course ~modify_last_check (c : course_metadata) : course
     =
@@ -34,10 +34,10 @@ let course_metadata_to_course ~modify_last_check (c : course_metadata) : course
       enrollment = c.enrollment;
       last_check = modify_last_check c.last_check;
       year = c.year;
-      description = c.description |> Option.value ~default:"";
-      lecture_notes = c.lecture_notes |> Option.value ~default:false;
-      exercises = c.exercises |> Option.value ~default:false;
-      video_recordings = c.video_recordings |> Option.value ~default:false;
+      description = c.description;
+      lecture_notes = c.lecture_notes;
+      exercises = c.exercises;
+      video_recordings = c.video_recordings;
     }
 
 let ( let* ) = Result.bind
@@ -57,7 +57,7 @@ let course_of_yaml yaml =
   with Failure msg -> Error (`Msg msg)
 
 type location = [%import: Data_intf.Academic_institution.location]
-[@@deriving of_yaml, show]
+[@@deriving of_yaml]
 
 type metadata = {
   name : string;
@@ -71,15 +71,39 @@ type metadata = {
   image : string option;
   alternate_logo : string option;
 }
-[@@deriving
-  of_yaml,
-    stable_record ~version:Data_intf.Academic_institution.t
-      ~add:[ body_md; body_html; slug ]]
+[@@deriving of_yaml]
 
-type t = [%import: Data_intf.Academic_institution.t] [@@deriving show]
+type t = Data_intf.Academic_institution.t
 
-let of_metadata m =
-  metadata_to_Data_intf_Academic_institution_t m ~slug:(Utils.slugify m.name)
+let of_metadata ~body_md ~body_html
+    ({
+       name;
+       description;
+       url;
+       logo;
+       continent;
+       courses;
+       location;
+       featured;
+       image;
+       alternate_logo;
+     } :
+      metadata) : t =
+  {
+    name;
+    slug = Utils.slugify name;
+    description;
+    url;
+    logo;
+    continent;
+    courses;
+    location;
+    featured;
+    image;
+    alternate_logo;
+    body_md;
+    body_html;
+  }
 
 let decode (fpath, (head, body_md)) =
   let metadata =

@@ -25,7 +25,7 @@ let () =
     let elapsed = Unix.gettimeofday () -. start in
     total_pack_time := !total_pack_time +. elapsed;
     (* Force evaluation *)
-    ignore (Bigstringaf.length buf)
+    ignore (Bytes.length buf)
   done;
 
   let avg_pack_time = !total_pack_time /. float_of_int iterations in
@@ -45,7 +45,7 @@ let () =
     let elapsed = Unix.gettimeofday () -. start in
     total_unpack_time := !total_unpack_time +. elapsed;
     (* Force evaluation *)
-    ignore (List.length unpacked.testimonials)
+    ignore (List.length unpacked.Types.All_data.testimonials)
   done;
 
   let avg_unpack_time = !total_unpack_time /. float_of_int iterations in

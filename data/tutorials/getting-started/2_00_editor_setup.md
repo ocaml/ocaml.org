@@ -98,8 +98,8 @@ Next, we need to bridge the gap between our major mode (in this case, `tuareg`) 
   :ensure t
   :after tuareg
   :hook
-  (tuareg-mode . ocaml-eglot)
-  (ocaml-eglot . eglot-ensure))
+  (tuareg-mode . ocaml-eglot-mode)
+  (ocaml-eglot-mode . eglot-ensure))
 ```
 
 And that's all there is to it! Now all you need to do is install `ocaml-lsp-server` and `ocamlformat` in your [switch](/docs/opam-switch-introduction):

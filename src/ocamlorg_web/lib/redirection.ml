@@ -18,9 +18,9 @@ let v2_assets =
     let year = String.sub conf.Data.Conference.date 0 4 in
     [ ""; "/index.html" ]
     |> List.concat_map (fun s ->
-           redirects ("/conferences/" :: confs)
-             ("/conferences/" ^ conf.slug)
-             ("ocaml/" ^ year ^ s))
+        redirects ("/conferences/" :: confs)
+          ("/conferences/" ^ conf.slug)
+          ("ocaml/" ^ year ^ s))
   in
   List.concat_map f Data.V2.assets @ List.concat_map g Data.Conference.all
 
@@ -251,6 +251,7 @@ let from_v2 =
     ("/docs/platform-principles", Url.tool_page "platform-principles");
     ("/docs/platform-users", Url.tool_page "platform-users");
     ("/docs/platform-roadmap", Url.tool_page "platform-roadmap");
+    ("/tools/mcp-server", Url.tool_page "docs-mcp");
     ("/docs/configuring-your-editor", Url.tutorial "set-up-editor");
     ( "/success-stories/peta-byte-scale-web-crawler",
       Url.success_story "peta-byte-scale-web-crawling-and-data-processing" );

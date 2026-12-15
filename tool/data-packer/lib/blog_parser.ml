@@ -1,17 +1,18 @@
 (* Blog parser - adapted from ood-gen/lib/blog.ml *)
 
 open Import
+open Data_intf.Blog
 
-type source = [%import: Data_intf.Blog.source] [@@deriving show]
-type post = [%import: Data_intf.Blog.post] [@@deriving show]
+type source = Data_intf.Blog.source
+type post = Data_intf.Blog.post
 
 module Source = struct
   type t = {
     id : string;
     name : string;
     url : string;
-    publish_all : bool option;
-    disabled : bool option;
+    publish_all : bool; [@default true]
+    disabled : bool; [@default false]
     repair : bool option; (* scrape-only; ignored when building site data *)
   }
   [@@deriving of_yaml]
@@ -29,18 +30,18 @@ module Source = struct
       Ok
         (sources
         |> List.map (fun { id; name; url; publish_all; disabled; repair = _ } ->
-               {
-                 Data_intf.Blog.id;
-                 name;
-                 url;
-                 description = "";
-                 publish_all = Option.value ~default:true publish_all;
-                 disabled = Option.value ~default:false disabled;
-               }))
+            {
+              Data_intf.Blog.id;
+              name;
+              url;
+              description = "";
+              publish_all;
+              disabled;
+            }))
     in
     result
     |> Result.get_ok ~error:(fun (`Msg msg) ->
-           Exn.Decode_error (file ^ ": " ^ msg))
+        Exn.Decode_error (file ^ ": " ^ msg))
 end
 
 module Post = struct
@@ -56,6 +57,7 @@ module Post = struct
     authors : string list option;
     source : source_on_external_post option;
     ignore : bool option;
+    keywords : string list; [@default []]
   }
   [@@deriving of_yaml]
 
@@ -91,6 +93,7 @@ module Post = struct
           authors = Option.value ~default:[] m.authors;
           date = m.date;
           preview_image = m.preview_image;
+          keywords = m.keywords;
         }
 
   let decode (fpath, (head, _)) =
@@ -98,7 +101,9 @@ module Post = struct
       metadata_of_yaml head |> Result.map_error (Utils.where fpath)
     in
     let source =
-      match Str.split (Str.regexp_string "/") fpath with
+      match
+        String.split_on_char '/' fpath |> List.filter (fun s -> s <> "")
+      with
       | _ :: second :: _ -> (
           match
             List.find_opt (fun (s : source) -> s.id = second) all_sources

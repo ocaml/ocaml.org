@@ -3,7 +3,7 @@
 open Data_packer.Import
 
 (* external RSS feeds that we aggregate - they will all be scraped by the
-   scrape.yml workflow *)
+   scrape-planet.yml workflow *)
 
 (* Connection timeout (seconds) for feed and post fetches. River's built-in
    default is 3s, which is too aggressive for many feeds and causes spurious
@@ -22,9 +22,9 @@ module Source = struct
     id : string;
     name : string;
     url : string;
-    publish_all : bool option;
-    disabled : bool option;
-    repair : bool option;
+    publish_all : bool; [@default true]
+    disabled : bool; [@default false]
+    repair : bool; [@default false]
   }
   [@@deriving yaml]
 
@@ -45,22 +45,22 @@ module Source = struct
       Ok
         (sources
         |> List.map (fun { id; name; url; publish_all; disabled; repair } ->
-               {
-                 source =
-                   {
-                     Data_intf.Blog.id;
-                     name;
-                     url;
-                     description = "";
-                     publish_all = Option.value ~default:true publish_all;
-                     disabled = Option.value ~default:false disabled;
-                   };
-                 repair = Option.value ~default:false repair;
-               }))
+            {
+              source =
+                {
+                  Data_intf.Blog.id;
+                  name;
+                  url;
+                  description = "";
+                  publish_all;
+                  disabled;
+                };
+              repair;
+            }))
     in
     result
     |> Result.get_ok ~error:(fun (`Msg msg) ->
-           Data_packer.Exn.Decode_error (file ^ ": " ^ msg))
+        Data_packer.Exn.Decode_error (file ^ ": " ^ msg))
 end
 
 module Post = struct
@@ -76,6 +76,7 @@ module Post = struct
     authors : string list option;
     source : source_on_external_post option;
     ignore : bool option;
+    keywords : string list; [@default []]
   }
   [@@deriving yaml]
 
@@ -87,8 +88,29 @@ module Post = struct
       |> Result.get_ok ~error:(fun (`Msg m) -> Data_packer.Exn.Decode_error m))
 end
 
-let scrape_post ~source (post : River.post) : Scrape_report.entry option =
-  let title = River.title post in
+(* Fetch an article page, for its meta description when the feed summary is
+   missing or too long, and for keyword extraction when the feed has no body.
+   Bounded by [timeout] so one slow host cannot stall the scrape; any failure
+   yields [None]. *)
+let fetch_article url =
+  try
+    Some
+      (Lwt_main.run
+         (Lwt_unix.with_timeout timeout (fun () ->
+              let open Lwt.Syntax in
+              let* _, body = Http_client.get (Uri.of_string url) in
+              Cohttp_lwt.Body.to_string body)))
+  with e ->
+    print_string
+      (Printf.sprintf "(article fetch failed: %s) " (Printexc.to_string e));
+    None
+
+let scrape_post ~df ~ndocs ~dict ~source (post : River.post) :
+    Scrape_report.entry option =
+  let what field =
+    Printf.sprintf "the %s of a post from %s" field source.Data_intf.Blog.id
+  in
+  let title = River.title post |> Utf_8.sanitize ~what:(what "title") in
   let slug = Data_packer.Utils.slugify title in
   let source_path = "data/planet/" ^ source.Data_intf.Blog.id in
   print_string
@@ -115,8 +137,24 @@ let scrape_post ~source (post : River.post) : Scrape_report.entry option =
         then (
           let url = String.trim (Uri.to_string url) in
           let preview_image = River.seo_image ~timeout ~user_agent post in
-          let description = River.meta_description ~timeout ~user_agent post in
-          let author = River.author post in
+          (* At most one fetch of the article page, shared by the description
+             and keyword fallbacks. *)
+          let page = lazy (fetch_article url) in
+          let page () = Lazy.force page in
+          let description =
+            Description.choose ~summary:(River.summary post) ~content ~page
+            |> Option.map (Utf_8.sanitize ~what:(what "description"))
+          in
+          let author =
+            River.author post |> Utf_8.sanitize ~what:(what "author")
+          in
+          (* Generate keywords from the post body at scrape time, using the
+             corpus document frequencies computed once in [scrape]. When the
+             feed carries no real body, the article page is fetched instead. *)
+          let keywords =
+            Blog_backfill.keywords_for ~fetch:page ~df ~ndocs ~dict ~title
+              content
+          in
           let metadata : Post.metadata =
             {
               title;
@@ -127,29 +165,48 @@ let scrape_post ~source (post : River.post) : Scrape_report.entry option =
               authors = Some [ author ];
               source = None;
               ignore = None;
+              keywords;
             }
           in
+          (* Store the post body (the feed content) after the front matter, as
+             the pre-#3463 ood-gen pipeline did: front matter, a blank line,
+             then the HTML. Dropping it in #3463 was unintentional, and it is
+             what lets the site (and the keyword backfill) use the text without
+             refetching the original article. *)
           let s = Format.asprintf "%a" Post.pp_meta metadata in
           let oc = open_out output_file in
-          Printf.fprintf oc "%s" s;
+          Printf.fprintf oc "%s\n%s\n" s (String.trim content);
           close_out oc;
           Some
             (Scrape_report.New_post
-               { source_id = source.Data_intf.Blog.id; title }))
+               { source_id = source.Data_intf.Blog.id; title; keywords }))
         else (
           print_string "skipping, flagged as not caml related";
           None))
   else None
 
-(* Fetch a feed, retrying with exponential backoff on failure. The final attempt
-   lets the exception propagate to [scrape_source]'s handler, which records the
-   source as an error for this run. *)
+(* A feed that was downloaded but cannot be parsed fails the same way on every
+   attempt, so retrying it only slows the scrape down. River lets such failures
+   escape as [Not_found] (raised by Syndic on an empty text construct, see
+   #4000) or as this [Failure] (also raised when a host serves a non-feed page,
+   such as a maintenance page, with status 200). These are the two seen so far:
+   Syndic can also fail with [Invalid_argument] on an unparsable date, or with
+   [Failure "int_of_string"], and those are still retried. Anything else,
+   network errors in particular, is retried. *)
+let is_parse_error = function
+  | Not_found -> true
+  | Failure msg -> msg = "Neither Atom nor RSS2 feed"
+  | _ -> false
+
+(* Fetch a feed, retrying with exponential backoff on failure. The final
+   attempt, or a parse error, lets the exception propagate to [scrape_source]'s
+   handler, which records the source as an error for this run. *)
 let rec fetch_with_retry ?(attempt = 1) ~repair (source : Data_intf.Blog.source)
     =
   try
     River.fetch ~timeout ~user_agent ~repair
       { name = source.name; url = source.url }
-  with e when attempt < max_attempts ->
+  with e when attempt < max_attempts && not (is_parse_error e) ->
     let delay = 2. ** float_of_int attempt in
     print_endline
       (Printf.sprintf "retry %d/%d for %s in %.0fs: %s" attempt
@@ -157,18 +214,30 @@ let rec fetch_with_retry ?(attempt = 1) ~repair (source : Data_intf.Blog.source)
     Unix.sleepf delay;
     fetch_with_retry ~attempt:(attempt + 1) ~repair source
 
-let scrape_source ({ source; repair } : Source.resolved) :
+let scrape_source ~df ~ndocs ~dict ({ source; repair } : Source.resolved) :
     Scrape_report.entry list =
   try
     [ fetch_with_retry ~repair source ]
     |> River.posts
-    |> List.filter_map (scrape_post ~source)
+    |> List.filter_map (scrape_post ~df ~ndocs ~dict ~source)
   with e ->
+    (* Read the backtrace first, before anything else can raise. A bare
+       exception such as [Not_found] says nothing about where it came from; the
+       backtrace (recorded since [bin/scrape.ml] enables it) does. It goes to
+       the log only: the report, hence the bot PR body, keeps the one-line
+       message. *)
+    let backtrace = Printexc.get_backtrace () in
     let message = Printexc.to_string e in
     print_endline (Printf.sprintf "failed to scrape %s: %s" source.id message);
+    print_string backtrace;
+    flush stdout;
     [ Scrape_report.Error { source_id = source.id; message } ]
 
 let scrape () : Scrape_report.entry list =
+  (* Corpus document frequencies + dictionary, computed once, for scoring the
+     new posts' keywords. *)
+  let df, ndocs = Blog_backfill.corpus_df_from_disk () in
+  let dict = Blog_backfill.load_dictionary () in
   Source.all ()
   |> List.filter (fun ({ source; _ } : Source.resolved) -> not source.disabled)
-  |> List.concat_map scrape_source
+  |> List.concat_map (scrape_source ~df ~ndocs ~dict)

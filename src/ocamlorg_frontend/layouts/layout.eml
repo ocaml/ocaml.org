@@ -52,6 +52,7 @@ let base
 ~title
 ?canonical
 ?alternate
+?robots
 ?(active_top_nav_item: Header.nav_item option)
 ?(show_header = true)
 ?(footer_html = "")
@@ -82,6 +83,9 @@ inner =
       <meta property="og:description" content="<%s description %>">
       <% | None -> ()); %>
       <meta name="og:image" content="<%s social_media_image_url %>">
+      <% (match robots with | Some robots -> %>
+      <meta name="robots" content="<%s robots %>">
+      <% | None -> ()); %>
       <meta name="theme-color" content="#fff" >
       <meta name="color-scheme" content="white">
       <% (match canonical with | Some canonical -> %>

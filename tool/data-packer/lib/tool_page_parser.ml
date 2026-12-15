@@ -1,13 +1,14 @@
 (* Tool page parser - adapted from ood-gen/lib/tool_page.ml *)
 
 open Import
+open Data_intf.Tool_page
 
-type toc = [%import: Data_intf.Tool_page.toc] [@@deriving of_yaml, show]
+type toc = [%import: Data_intf.Tool_page.toc] [@@deriving of_yaml]
 
 type contribute_link = [%import: Data_intf.Tool_page.contribute_link]
-[@@deriving of_yaml, show]
+[@@deriving of_yaml]
 
-type t = [%import: Data_intf.Tool_page.t] [@@deriving show]
+type t = Data_intf.Tool_page.t
 
 type metadata = {
   id : string;
@@ -16,19 +17,25 @@ type metadata = {
   description : string;
   category : string;
 }
-[@@deriving
-  of_yaml,
-    stable_record ~version:t ~remove:[ id ] ~modify:[ short_title ]
-      ~add:[ slug; fpath; toc; body_md; body_html ]]
+[@@deriving of_yaml]
 
-let of_metadata m =
-  metadata_to_t m ~slug:m.id ~modify_short_title:(function
-    | None -> m.title
-    | Some u -> u)
+let of_metadata ~fpath ~toc ~body_md ~body_html
+    ({ id; title; short_title; description; category } : metadata) : t =
+  {
+    title;
+    short_title = Option.value ~default:title short_title;
+    fpath;
+    slug = id;
+    description;
+    category;
+    body_md;
+    toc;
+    body_html;
+  }
 
 let rec toc_toc (toc : Markdown.Toc.t list) = List.map toc_f toc
 
-and toc_f { title; href; children } =
+and toc_f { Markdown.Toc.title; href; children } =
   { title; href; children = toc_toc children }
 
 let decode (fpath, (head, body_md)) =

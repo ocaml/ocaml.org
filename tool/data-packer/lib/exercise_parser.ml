@@ -1,8 +1,9 @@
 (* Exercise parser - adapted from ood-gen/lib/exercise.ml *)
 
 open Import
+open Data_intf.Exercise
 
-type difficulty = [%import: Data_intf.Exercise.difficulty] [@@deriving show]
+type difficulty = Data_intf.Exercise.difficulty
 
 let difficulty_of_string = function
   | "beginner" -> Ok Beginner
@@ -14,7 +15,7 @@ let difficulty_of_yaml = function
   | `String s -> difficulty_of_string s
   | _ -> Error (`Msg "Expected string for difficulty")
 
-type t = [%import: Data_intf.Exercise.t] [@@deriving show]
+type t = Data_intf.Exercise.t
 
 type metadata = {
   title : string;
@@ -22,21 +23,21 @@ type metadata = {
   difficulty : difficulty;
   tags : string list;
   description : string;
-  tutorials : string list option;
+  tutorials : string list; [@default []]
 }
-[@@deriving
-  of_yaml,
-    stable_record ~version:t ~add:[ statement; solution ] ~modify:[ tutorials ]]
+[@@deriving of_yaml]
 
-let of_metadata m = metadata_to_t m ~modify_tutorials:(Option.value ~default:[])
+let of_metadata ~statement ~solution
+    ({ title; slug; difficulty; tags; description; tutorials } : metadata) : t =
+  { title; slug; difficulty; tags; description; statement; solution; tutorials }
 
 let split_body body =
   (* Split body on "# Statement" and "# Solution" headers *)
   let statement_marker = "# Statement" in
   let solution_marker = "# Solution" in
   let find_section marker =
-    try Some (Str.search_forward (Str.regexp_string marker) body 0)
-    with Not_found -> None
+    Re.exec_opt (Re.compile (Re.str marker)) body
+    |> Option.map (fun g -> Re.Group.start g 0)
   in
   match (find_section solution_marker, find_section statement_marker) with
   | Some sol_pos, Some stmt_pos when sol_pos < stmt_pos ->
@@ -89,3 +90,20 @@ let compare_slugs s1 s2 =
 let all () =
   Utils.map_md_files decode "exercises/*.md"
   |> List.sort (fun (e1 : t) (e2 : t) -> compare_slugs e1.slug e2.slug)
+
+exception Missing_Tutorial of string
+
+(* Every slug in an exercise's [tutorials] must name an existing tutorial. *)
+let check_tutorial_references ~tutorial_slugs all =
+  let is_missing slug = not (List.mem slug tutorial_slugs) in
+  let check (e : t) =
+    match List.filter is_missing e.tutorials with
+    | [] -> ()
+    | missing ->
+        raise
+          (Missing_Tutorial
+             ("The following tutorial(s) referenced by exercise slug \""
+            ^ e.slug ^ "\" were not found: [" ^ String.concat "; " missing ^ "]"
+             ))
+  in
+  List.iter check all

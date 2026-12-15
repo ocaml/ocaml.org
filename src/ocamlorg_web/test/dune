@@ -1,3 +1,31 @@
 (tests
- (names graphql_test)
- (libraries alcotest ocamlorg_web))
+ (names
+  graphql_test
+  data_views_test
+  paginate_test
+  mcp_doc_html_test
+  mcp_transport_test
+  mcp_tools_test
+  mcp_docs_test
+  utf_8_snippet_test
+  case_fold_test
+  mcp_version_tools_test
+  mcp_api_changes_test
+  package_health_test
+  v2_asset_test
+  sitemap_test
+  mcp_find_module_test
+  planet_search_test
+  data_index_test
+  planet_facets_test
+  pagination_test
+  mcp_opam_metadata_test)
+ (libraries
+  alcotest
+  yojson
+  lwt.unix
+  ocamlorg.global
+  ocamlorg.data
+  ocamlorg_frontend
+  ocamlorg_mcp
+  ocamlorg_web))

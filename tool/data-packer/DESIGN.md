@@ -10,26 +10,26 @@ all that generated code. This is slow.
 
 Replace code generation with binary serialization:
 
-```
+```text
 Current:  data/*.yaml,md  →  [ood-gen]  →  *.ml (119 MiB)  →  [ocamlc]  →  binary
 Proposed: data/*.yaml,md  →  [packer]   →  data.bin       →  [as]      →  binary
 ```
 
 The packer:
 1. Parses YAML/Markdown (same as ood-gen)
-2. Serializes to bin_prot format (fast)
+2. Serializes with `Marshal` (fast)
 3. Outputs a single binary blob
 
 The blob is embedded via `.incbin` assembly directive and deserialized at runtime.
 
 ## Architecture
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────────────┐
 │  tool/data-packer/                                                  │
 │                                                                     │
 │  ┌──────────────┐   ┌──────────────┐   ┌──────────────────────────┐ │
-│  │ data/*.yaml  │ → │ parse        │ → │ Bin_prot.Writer          │ │
+│  │ data/*.yaml  │ → │ parse        │ → │ Marshal.to_bytes         │ │
 │  │ data/*.md    │   │ (reuse ood-  │   │ → _build/data.bin        │ │
 │  │              │   │  gen logic)  │   │                          │ │
 │  └──────────────┘   └──────────────┘   └──────────────────────────┘ │
@@ -40,14 +40,14 @@ The blob is embedded via `.incbin` assembly directive and deserialized at runtim
 │  src/ocamlorg_data/                                                 │
 │                                                                     │
 │  ┌──────────────┐   ┌──────────────┐   ┌──────────────────────────┐ │
-│  │ data_blob.s  │ → │ data_blob.o  │ → │ linked into ocamlorg     │ │
+│  │ data_blob.S  │ → │ data_blob.o  │ → │ linked into ocamlorg     │ │
 │  │ (.incbin)    │   │              │   │ binary                   │ │
 │  └──────────────┘   └──────────────┘   └──────────────────────────┘ │
 │                                                                     │
 │  ┌──────────────────────────────────────────────────────────────┐   │
 │  │ data.ml                                                      │   │
-│  │   external get_blob : unit -> Bigstringaf.t                  │   │
-│  │   let all_testimonials = lazy (deserialize blob)             │   │
+│  │   get_blob_raw () : Bigarray (zero-copy view of the blob)    │   │
+│  │   let data = Marshal.from_bytes … : All_data.t (at load)     │   │
 │  │   ...                                                        │   │
 │  └──────────────────────────────────────────────────────────────┘   │
 └─────────────────────────────────────────────────────────────────────┘
@@ -55,119 +55,94 @@ The blob is embedded via `.incbin` assembly directive and deserialized at runtim
 
 ## Binary Format
 
-Single blob containing all data types, with a header for fast lookup:
+`data.bin` is the output of `Marshal.to_bytes` on a single
+`Types.All_data.t` value (`lib/packer.ml`). It has no header and no
+per-section index: `src/ocamlorg_data/data.ml` unmarshals the whole value
+once, when the module loads, as a `Data_intf.All_data.t`.
 
-```
-┌────────────────────────────────────────┐
-│ Header                                 │
-│   magic: "OODP" (4 bytes)              │
-│   version: uint32                      │
-│   num_sections: uint32                 │
-│   section_offsets: (name, offset, len) │
-└────────────────────────────────────────┘
-┌────────────────────────────────────────┐
-│ Section: testimonials                  │
-│   bin_prot encoded list                │
-└────────────────────────────────────────┘
-┌────────────────────────────────────────┐
-│ Section: books                         │
-│   bin_prot encoded list                │
-└────────────────────────────────────────┘
-│ ...                                    │
-```
+Marshal output is untyped and tied to the compiler that wrote it. That is
+acceptable here because the packer and the server are built by the same
+compiler in the same build, and `data.bin` is regenerated on every build.
 
-## Type Modifications
+## Types and Decoders
 
-Add `[@@deriving bin_io]` to types in `data_intf.ml`:
+The types themselves live in `src/ocamlorg_data/data_intf.ml`, with no
+derivers attached. The packer refers to them in two ways:
 
-```ocaml
-(* Before *)
-type t = { name : string; ... } [@@deriving show]
+- **Plain alias** (`type t = Data_intf.News.t`) by default, including
+  everywhere in `lib/types.ml`.
+- **`[%import]`** (`type link = [%import: Data_intf.Book.link]
+  [@@deriving of_yaml]`) only where a deriver (`of_yaml`, `of_yojson`) is
+  attached, because the deriver needs the type's structure at the definition
+  site. These live in the `*_parser.ml` that decodes the type.
 
-(* After *)
-type t = { name : string; ... } [@@deriving show, bin_io]
-```
+An alias does not bring constructors or record fields into scope, so a parser
+that builds or matches values of these types opens the matching module
+(`open Data_intf.Event`). Warning 40 (name-out-of-scope) is an error in
+`tool/data-packer` (see its `dune` file), so relying on type-directed
+disambiguation alone fails to build.
 
-Special handling needed for:
-- `Ptime.t` → custom bin_io (serialize as RFC3339 string or float)
-- Polymorphic variants → bin_io handles these
+The packed blob is a Marshal of `Types.All_data.t`, so no type needs a
+serialisation deriver.
 
-## Assembly Wrapper
+## Assembly Wrapper and C Stubs
 
-```asm
-    .section .rodata
-    .global ocamlorg_data_blob
-    .global ocamlorg_data_blob_size
+`stubs/data_blob.S` embeds `data.bin` in a read-only section with
+`.incbin`, between the symbols `ocamlorg_data_blob` and
+`ocamlorg_data_blob_end`, and stores the difference in
+`ocamlorg_data_blob_size`. It supports Linux and macOS on amd64 and arm64.
 
-ocamlorg_data_blob:
-    .incbin "data.bin"
-ocamlorg_data_blob_end:
-
-ocamlorg_data_blob_size:
-    .quad ocamlorg_data_blob_end - ocamlorg_data_blob
-```
-
-## C Stubs
-
-```c
-#include <caml/mlvalues.h>
-#include <caml/bigarray.h>
-
-extern char ocamlorg_data_blob[];
-extern size_t ocamlorg_data_blob_size;
-
-CAMLprim value caml_ocamlorg_data_blob(value unit) {
-    return caml_ba_alloc_dims(
-        CAML_BA_UINT8 | CAML_BA_C_LAYOUT | CAML_BA_EXTERNAL,
-        1, ocamlorg_data_blob, (long)ocamlorg_data_blob_size
-    );
-}
-```
+`stubs/data_blob_stubs.c` exposes the blob to OCaml.
+`caml_ocamlorg_data_blob` returns a zero-copy `CAML_BA_EXTERNAL` bigarray
+over it, and `caml_ocamlorg_data_blob_check` rejects an implausible size.
 
 ## OCaml Interface
 
+`src/ocamlorg_data/data.ml` copies the blob into bytes, unmarshals it once
+when the module is loaded, and builds the accessor modules on top:
+
 ```ocaml
-(* In src/ocamlorg_data/data.ml *)
+external get_blob_raw :
+  unit ->
+  (char, Bigarray.int8_unsigned_elt, Bigarray.c_layout) Bigarray.Array1.t
+  = "caml_ocamlorg_data_blob"
 
-external get_blob : unit -> Bigstringaf.t = "caml_ocamlorg_data_blob"
-
-let blob = lazy (get_blob ())
+let data : Data_intf.All_data.t =
+  let ba = get_blob_raw () in
+  let b = Bytes.create (Bigarray.Array1.dim ba) in
+  (* copy ba into b *)
+  Marshal.from_bytes b 0
 
 module Testimonial = struct
   include Data_intf.Testimonial
 
-  let all = lazy (
-    let buf = Lazy.force blob in
-    let pos_ref = ref (Header.find_section "testimonials") in
-    bin_read_t_list buf ~pos_ref
-  )
-
-  let all () = Lazy.force all
+  let all = data.testimonials
 end
 ```
 
 ## Build Integration (dune)
 
+`src/ocamlorg_data/dune` runs `pack.exe` to produce `data.bin`, copies
+`data_blob.S` and `data_blob_stubs.c` from `stubs/`, assembles
+`data_blob.o`, and links it into the `data` library through
+`extra_objects`:
+
 ```lisp
-; Generate data.bin from sources
 (rule
  (target data.bin)
- (deps (source_tree %{workspace_root}/data)
-       (:packer %{workspace_root}/tool/data-packer/bin/pack.exe))
- (action (run %{packer} -o %{target})))
+ (deps
+  (source_tree %{workspace_root}/data)
+  (:packer %{workspace_root}/_build/default/tool/data-packer/bin/pack.exe))
+ (action
+  (chdir
+   %{workspace_root}
+   (run %{packer} -o %{target}))))
 
-; Generate assembly wrapper
-(rule
- (target data_blob.s)
- (deps data.bin)
- (action (write-file %{target}
-   "    .section .rodata\n    .global ocamlorg_data_blob\nocamlorg_data_blob:\n    .incbin \"data.bin\"\n...")))
-
-; Compile assembly
 (rule
  (target data_blob.o)
- (deps data_blob.s data.bin)
- (action (run %{cc} -c %{deps} -o %{target})))
+ (deps data_blob.S data.bin)
+ (action
+  (run %{cc} -c %{dep:data_blob.S} -o %{target})))
 ```
 
 ## Expected Benefits
@@ -181,9 +156,10 @@ end
 
 ## Benchmark Results (Full Implementation)
 
-With the complete data set (all types from ood-gen):
+With the complete data set (all types from ood-gen), measured with the
+original bin_prot encoding; the current Marshal blob is about 18 MB:
 
-```
+```text
 === Data Sizes ===
 Source data (YAML/Markdown):  67 MB
 Generated OCaml (ood-gen):   119 MB
@@ -238,7 +214,8 @@ Compare this to compiling 119 MiB of OCaml code, which takes minutes.
 ## Migration Path
 
 1. **Phase 1**: Prototype with one type (Testimonial)
-2. **Phase 2**: Add bin_io to all types in data_intf.ml
+2. **Phase 2**: Serialize all types (planned as bin_io on every type in
+   data_intf.ml; replaced by a single Marshal of `All_data.t`)
 3. **Phase 3**: Create full packer (reusing ood-gen parsing)
 4. **Phase 4**: Replace ood-gen rules in dune
 5. **Phase 5**: Remove ood-gen (optional, can keep for debugging)

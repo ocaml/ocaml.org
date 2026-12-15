@@ -1,11 +1,10 @@
 (* Governance parser - adapted from ood-gen/lib/governance.ml *)
 
 open Import
+open Data_intf.Governance
 
-type member = [%import: Data_intf.Governance.member] [@@deriving of_yaml, show]
-
-type contact_kind = [%import: Data_intf.Governance.contact_kind]
-[@@deriving show]
+type member = [%import: Data_intf.Governance.member] [@@deriving of_yaml]
+type contact_kind = Data_intf.Governance.contact_kind
 
 let contact_kind_of_yaml = function
   | `String "github" -> Ok GitHub
@@ -20,16 +19,15 @@ let contact_kind_of_yaml = function
       | Ok str ->
           Error
             (`Msg
-              ("\"" ^ str
-             ^ "\" is not a valid contact_kind! valid options are: github, \
-                email, discord, chat, forum"))
+               ("\"" ^ str
+              ^ "\" is not a valid contact_kind! valid options are: github, \
+                 email, discord, chat, forum"))
       | Error _ -> Error (`Msg "Invalid Yaml value"))
 
-type contact = [%import: Data_intf.Governance.contact]
-[@@deriving of_yaml, show]
+type contact = [%import: Data_intf.Governance.contact] [@@deriving of_yaml]
 
 type dev_meeting = [%import: Data_intf.Governance.dev_meeting]
-[@@deriving of_yaml, show]
+[@@deriving of_yaml]
 
 type team_metadata = {
   id : string;
@@ -40,13 +38,25 @@ type team_metadata = {
   members : member list; [@default []]
   subteams : team_metadata list; [@default []]
 }
-[@@deriving of_yaml, stable_record ~version:Data_intf.Governance.team]
+[@@deriving of_yaml]
+
+type team = Data_intf.Governance.team
+
+let rec team_of_metadata
+    ({ id; name; description; contacts; dev_meeting; members; subteams } :
+      team_metadata) : team =
+  {
+    id;
+    name;
+    description;
+    contacts;
+    dev_meeting;
+    members;
+    subteams = List.map team_of_metadata subteams;
+  }
 
 let team_of_yaml yml =
-  yml |> team_metadata_of_yaml
-  |> Result.map team_metadata_to_Data_intf_Governance_team
-
-type team = [%import: Data_intf.Governance.team] [@@deriving show]
+  yml |> team_metadata_of_yaml |> Result.map team_of_metadata
 
 type metadata = {
   teams : team list;

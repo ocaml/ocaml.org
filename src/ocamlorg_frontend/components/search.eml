@@ -1,38 +1,23 @@
+(* Wrap every case-insensitive occurrence of a query word in a highlight
+   [<span>]. Query words are matched as literal substrings (longest match
+   first), never as regexps, so no query can crash the renderer. *)
 let highlight_search_terms
 ~class_
 ~search
 (text: string)
 =
-  let r =
-    Str.global_replace (Str.regexp "[ \t]+") "\\|" (String.trim search)
+  let render_item = function
+    | `Delim s -> {|<span class="|} ^ Dream.html_escape class_ ^ {|">|} ^ Dream.html_escape s ^ {|</span>|}
+    | `Text s -> Dream.html_escape s
   in
-  if r <> "" then
-    let render_item = function
-      | Str.Delim s -> {|<span class="|} ^ Dream.html_escape class_ ^ {|">|} ^ Dream.html_escape s ^ {|</span>|}
-      | Text s -> Dream.html_escape s
-    in
-    let split = Str.full_split (Str.regexp_case_fold r) text in
-    List.fold_left (fun a b -> a ^ render_item b) "" split
-  else
-    Dream.html_escape text
+  let terms = Data.Tutorial.search_terms search in
+  Ocamlorg.Import.String.fold_split ~terms text
+  |> List.map render_item
+  |> String.concat ""
 
 let display_surrounding_text ~search (text : string) =
-  let r = Str.global_replace (Str.regexp "[ \t]+") "\\|" (String.trim search) in
-  let shorten_from_right text ~length =
-    let content_length = String.length text in
-    let shortened_content =
-      if content_length < length then text else String.sub text 0 length
-    in
-    shortened_content
-  in
-  let shorten_from_left text ~length =
-    let content_length = String.length text in
-    let shortened_content =
-      if content_length < length then text
-      else String.sub text (content_length - length) length
-    in
-    shortened_content
-  in
+  let shorten_from_right text ~length = Ocamlorg.Import.String.utf_8_prefix text length in
+  let shorten_from_left text ~length = Ocamlorg.Import.String.utf_8_suffix text length in
   let shorten_from_middle text ~length =
     if String.length text < length then text
     else
@@ -40,9 +25,9 @@ let display_surrounding_text ~search (text : string) =
       ^ " [...] "
       ^ shorten_from_left text ~length:(length / 2)
   in
-  if r <> "" then
-    let render_item f = function Str.Delim s -> s | Text s -> f s in
-    match Str.full_split (Str.regexp r) text with
+  let terms = Data.Tutorial.search_terms search in
+  let render_item f = function `Delim s -> s | `Text s -> f s in
+  match Ocamlorg.Import.String.fold_split ~terms text with
     | [ x ] -> render_item (shorten_from_right ~length:200) x
     | [ x; y ] ->
         render_item (shorten_from_left ~length:200) x
@@ -63,7 +48,6 @@ let display_surrounding_text ~search (text : string) =
         ^ render_item (shorten_from_middle ~length:100) a
         ^ render_item (shorten_from_right ~length:100) b
     | [] -> shorten_from_right ~length:200 text
-  else shorten_from_right ~length:200 text
 
 
 let script =

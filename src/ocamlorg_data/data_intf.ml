@@ -61,6 +61,7 @@ module Blog = struct
     authors : string list;
     date : string;
     preview_image : string option;
+    keywords : string list;
   }
 end
 
@@ -94,7 +95,6 @@ module Backstage = struct
     tags : string list;
     changelog_html : string option;
     body_html : string;
-    body : string;
     authors : string list;
     contributors : string list;
     project_name : string;
@@ -108,7 +108,6 @@ module Backstage = struct
     date : string;
     tags : string list;
     body_html : string;
-    body : string;
     authors : string list;
   }
 
@@ -123,7 +122,8 @@ module Changelog = struct
     tags : string list;
     changelog_html : string option;
     body_html : string;
-    body : string;
+    excerpt : string;
+        (** Plain text of the first paragraph, cut to about 100 bytes. *)
     authors : string list;
     contributors : string list;
     project_name : string;
@@ -137,7 +137,8 @@ module Changelog = struct
     date : string;
     tags : string list;
     body_html : string;
-    body : string;
+    excerpt : string;
+        (** Plain text of the first paragraph, cut to about 100 bytes. *)
     authors : string list;
   }
 
@@ -183,6 +184,14 @@ end
 
 module Event = struct
   type event_type = Meetup | Conference | Seminar | Hackathon | Retreat
+
+  let string_of_event_type = function
+    | Meetup -> "Meetup"
+    | Conference -> "Conference"
+    | Seminar -> "Seminar"
+    | Hackathon -> "Hackathon"
+    | Retreat -> "Retreat"
+
   type location = { lat : float; long : float }
 
   type recurring_event = {
@@ -555,4 +564,145 @@ end
    the OCaml Planet *)
 module Planet = struct
   type entry = BlogPost of Blog.post | Video of Video.t
+end
+
+(* Per-document attribution record ("Authors and history").
+
+   Precomputed from git history by tool/attribution and committed to
+   data/attribution.jsonl; the packer reads that file back (with yojson) into
+   this type. This is the only data_intf type that derives [repr]: it is the
+   forward-looking serialization direction for data.bin (today still Marshalled
+   as part of All_data, like every other content type). See the generator's
+   Record.t (tool/attribution/lib/record.ml) for the authoritative schema. *)
+module Attribution = struct
+  type contributor = {
+    name : string;
+    commits : int;
+    first_commit : string; (* full hash, stable as the repo grows *)
+    first_date : string; (* YYYY-MM-DD, UTC *)
+  }
+  [@@deriving repr]
+
+  type ai_section = {
+    commit : string;
+    assisted_by : string list;
+    sections : string list;
+    context : string list;
+  }
+  [@@deriving repr]
+
+  type t = {
+    path : string;
+    contributors : contributor list;
+    derived_from : string list; (* internal "path@commit" entries *)
+    external_authors : string list; (* resolved via the sources manifest *)
+    provenance_unknown_before : string option;
+        (* date, if any import is unknown *)
+    ai_assisted : ai_section list;
+    overrides_applied : string list;
+    generated_at_commit : string; (* the per-record watermark *)
+    generator : string;
+  }
+  [@@deriving repr]
+end
+
+(* Build results of opam packages from check.ci.ocaml.org (opam-health-check),
+   scraped into data/opam_health.yml by tool/data-scrape. A release's [statuses]
+   are aligned with [run.compilers]. *)
+module Opam_health = struct
+  type status = Good | Partial | Bad | Not_available | Internal_failure
+
+  type run = {
+    id : string;  (** ["<unix timestamp>-<opam-repository commit>"] *)
+    timestamp : float;
+    commit : string;
+    compilers : string list;  (** Ascending, e.g. [["4.14"; "5.2"; "5.5"]]. *)
+  }
+
+  type release = { name : string; version : string; statuses : status list }
+  type t = { run : run; releases : release list }
+
+  (* The helpers below are shared by the packer, the scraper and the server,
+     whose only common dependency is this library. *)
+
+  (* The spelling used by check.ci in its JSON API, log URLs and CSS classes. *)
+  let status_to_string = function
+    | Good -> "good"
+    | Partial -> "partial"
+    | Bad -> "bad"
+    | Not_available -> "not-available"
+    | Internal_failure -> "internal-failure"
+
+  let status_of_string = function
+    | "good" -> Some Good
+    | "partial" -> Some Partial
+    | "bad" -> Some Bad
+    | "not-available" -> Some Not_available
+    | "internal-failure" -> Some Internal_failure
+    | _ -> None
+
+  (* Compiler versions as check.ci names them ("4.14", "5.5"), ordered
+     numerically so that "4.9" < "4.14". *)
+  let compare_compiler a b =
+    let ints s =
+      String.split_on_char '.' s
+      |> List.map (fun x -> Option.value ~default:(-1) (int_of_string_opt x))
+    in
+    compare (ints a) (ints b)
+end
+
+(* The aggregated data structure embedded in data.bin.
+
+   This is the runtime-facing definition: Data.all_data deserialises the blob to
+   this type with Marshal, with no dependency on the build-time data-packer. It
+   must stay structurally identical (same fields, same order) to
+   Data_packer.Types.All_data.t, which the packer builds and Marshals — the two
+   are bridged structurally by Marshal, exactly as before this type existed. If
+   you add/reorder a field here, mirror it in tool/data-packer/lib/types.ml. *)
+module All_data = struct
+  type t = {
+    (* Simple YAML data *)
+    testimonials : Testimonial.t list;
+    academic_testimonials : Academic_testimonial.t list;
+    jobs : Job.t list;
+    opam_users : Opam_user.t list;
+    resources : Resource.t list;
+    featured_resources : Resource.t list;
+    videos : Video.t list;
+    (* Markdown-based content *)
+    academic_institutions : Academic_institution.t list;
+    books : Book.t list;
+    code_examples : Code_examples.t list;
+    papers : Paper.t list;
+    tools : Tool.t list;
+    releases : Release.t list;
+    release_latest : Release.t option;
+    release_lts : Release.t option;
+    success_stories : Success_story.t list;
+    industrial_users : Industrial_user.t list;
+    news : News.t list;
+    events : Event.t list;
+    recurring_events : Event.recurring_event list;
+    exercises : Exercise.t list;
+    pages : Page.t list;
+    conferences : Conference.t list;
+    tutorials : Tutorial.t list;
+    tutorial_search_documents : Tutorial.search_document list;
+    (* Complex data structures *)
+    changelog : Changelog.t list;
+    backstage : Backstage.t list;
+    planet : Planet.entry list;
+    blog_sources : Blog.source list;
+    blog_posts : Blog.post list;
+    cookbook_recipes : Cookbook.t list;
+    cookbook_tasks : Cookbook.task list;
+    cookbook_top_categories : Cookbook.category list;
+    is_ocaml_yet : Is_ocaml_yet.t list;
+    outreachy : Outreachy.t list;
+    governance_teams : Governance.team list;
+    governance_working_groups : Governance.team list;
+    tool_pages : Tool_page.t list;
+    attribution : Attribution.t list;
+    opam_health : Opam_health.t;
+  }
 end

@@ -76,8 +76,7 @@ let package_result name version t =
       | Some package -> Ok package)
 
 let package_versions_result name from upto t =
-  let all_packages = Package.all_latest t in
-  let total_packages = List.length all_packages in
+  let total_packages = Package.count_latest t in
   let packages = Package.get_by_name t (Package.Name.of_string name) in
   match packages with
   | None -> Error ("No package matching " ^ name ^ " was found")
@@ -124,6 +123,115 @@ let url =
             ~resolve:(fun _ p -> p.Package.Info.checksum);
         ])
 
+module Health = Data.Opam_health
+
+let build =
+  Graphql_lwt.Schema.(
+    obj "build" ~doc:"The result of building a package with one compiler"
+      ~fields:
+        [
+          field "compiler" ~doc:"OCaml compiler version, e.g. \"5.4\""
+            ~args:Arg.[]
+            ~typ:(non_null string)
+            ~resolve:(fun _ (compiler, _, _) -> compiler);
+          field "status"
+            ~doc:
+              "One of good, partial (a dependency failed), bad, not-available, \
+               internal-failure"
+            ~args:Arg.[]
+            ~typ:(non_null string)
+            ~resolve:(fun _ (_, status, _) -> Health.status_to_string status);
+          field "description" ~doc:"What the status means"
+            ~args:Arg.[]
+            ~typ:(non_null string)
+            ~resolve:(fun _ (_, status, _) -> Health.status_description status);
+          field "logUrl" ~doc:"Build log on check.ci.ocaml.org"
+            ~args:Arg.[]
+            ~typ:(non_null string)
+            ~resolve:(fun _ (compiler, status, release) ->
+              Health.log_url ~compiler ~status release);
+        ])
+
+let version_builds =
+  Graphql_lwt.Schema.(
+    obj "versionBuilds" ~doc:"Build results of one package version"
+      ~fields:
+        [
+          field "version" ~doc:"Package version"
+            ~args:Arg.[]
+            ~typ:(non_null string)
+            ~resolve:(fun _ (r : Health.release) -> r.version);
+          field "summary"
+            ~doc:
+              "all_good, some_failures, not_on_latest (builds wherever it \
+               installs, but not on the newest compiler), all_failing or \
+               not_available (not-available results are not failures)"
+            ~args:Arg.[]
+            ~typ:(non_null string)
+            ~resolve:(fun _ (r : Health.release) ->
+              Health.summary_to_string (Health.summary r.statuses));
+          field "builds" ~doc:"One result per compiler, compilers ascending"
+            ~args:Arg.[]
+            ~typ:(non_null (list (non_null build)))
+            ~resolve:(fun _ (r : Health.release) ->
+              List.map (fun (c, s) -> (c, s, r)) (Health.builds r));
+        ])
+
+let build_run =
+  Graphql_lwt.Schema.(
+    obj "buildRun" ~doc:"The check.ci.ocaml.org run the results come from"
+      ~fields:
+        [
+          field "id" ~doc:"Run id: <unix timestamp>-<opam-repository commit>"
+            ~args:Arg.[]
+            ~typ:(non_null string)
+            ~resolve:(fun _ () -> Health.run.id);
+          field "date" ~doc:"Date of the run (YYYY-MM-DD, UTC)"
+            ~args:Arg.[]
+            ~typ:(non_null string)
+            ~resolve:(fun _ () -> Health.date);
+          field "opamRepositoryCommit"
+            ~doc:"The opam-repository commit that was checked"
+            ~args:Arg.[]
+            ~typ:(non_null string)
+            ~resolve:(fun _ () -> Health.run.commit);
+          field "compilers" ~doc:"Compilers checked, ascending"
+            ~args:Arg.[]
+            ~typ:(non_null (list (non_null string)))
+            ~resolve:(fun _ () -> Health.run.compilers);
+          field "url" ~doc:"The run on check.ci.ocaml.org"
+            ~args:Arg.[]
+            ~typ:(non_null string)
+            ~resolve:(fun _ () -> Health.run_url);
+        ])
+
+let build_status =
+  Graphql_lwt.Schema.(
+    obj "buildStatus"
+      ~doc:"Build results from check.ci.ocaml.org (opam-health-check)"
+      ~fields:
+        [
+          field "run" ~doc:"The check.ci run the results come from"
+            ~args:Arg.[]
+            ~typ:(non_null build_run)
+            ~resolve:(fun _ _ -> ());
+          field "current"
+            ~doc:"Results for this version; null if it was not checked"
+            ~args:Arg.[]
+            ~typ:version_builds
+            ~resolve:(fun _ (v : Package_health.package_view) -> v.current);
+          field "otherVersions"
+            ~doc:"Results for the other checked versions, newest first"
+            ~args:Arg.[]
+            ~typ:(non_null (list (non_null version_builds)))
+            ~resolve:(fun _ (v : Package_health.package_view) -> v.others);
+        ])
+
+let package_build_status p =
+  Package_health.for_package
+    ~name:(Package.Name.to_string (Package.name p))
+    ~version:(Package.Version.to_string (Package.version p))
+
 let package =
   Graphql_lwt.Schema.(
     obj "package"
@@ -140,85 +248,68 @@ let package =
           field "synopsis" ~doc:"The synopsis of the package"
             ~args:Arg.[]
             ~typ:(non_null string)
-            ~resolve:(fun _ p ->
-              let info = Package.info p in
-              info.Package.Info.synopsis);
+            ~resolve:(fun _ p -> Package.synopsis p);
           field "description" ~doc:"The description of the package"
             ~args:Arg.[]
             ~typ:(non_null string)
-            ~resolve:(fun _ p ->
-              let info = Package.info p in
-              info.Package.Info.description);
+            ~resolve:(fun _ p -> Package.description p);
           field "license" ~doc:"The license of the package"
             ~args:Arg.[]
             ~typ:(non_null string)
-            ~resolve:(fun _ p ->
-              let info = Package.info p in
-              info.Package.Info.license);
+            ~resolve:(fun _ p -> Package.license p);
           field "homepage" ~doc:"The homepage of the package"
             ~args:Arg.[]
             ~typ:(non_null (list (non_null string)))
-            ~resolve:(fun _ p ->
-              let info = Package.info p in
-              info.Package.Info.homepage);
+            ~resolve:(fun _ p -> Package.homepage p);
           field "tags" ~doc:"The tags of the package"
             ~args:Arg.[]
             ~typ:(non_null (list (non_null string)))
-            ~resolve:(fun _ p ->
-              let info = Package.info p in
-              info.Package.Info.tags);
+            ~resolve:(fun _ p -> Package.tags p);
           field "authors" ~doc:"The authors of the package"
             ~args:Arg.[]
             ~typ:(non_null (list (non_null string)))
-            ~resolve:(fun _ p ->
-              let info = Package.info p in
-              info.Package.Info.authors);
+            ~resolve:(fun _ p -> Package.authors p);
           field "maintainers" ~doc:"The maintainers of the package"
             ~args:Arg.[]
             ~typ:(non_null (list (non_null string)))
-            ~resolve:(fun _ p ->
-              let info = Package.info p in
-              info.Package.Info.maintainers);
+            ~resolve:(fun _ p -> Package.maintainers p);
           field "dependencies" ~doc:"The dependencies of the package"
             ~args:Arg.[]
             ~typ:(non_null (list (non_null info)))
-            ~resolve:(fun _ p ->
-              let info = Package.info p in
-              get_info info.Package.Info.dependencies);
-          field "reverseDependencies" ~doc:"The dependencies of the package"
+            ~resolve:(fun _ p -> get_info (Package.dependencies p));
+          field "reverseDependencies"
+            ~doc:"The reverse dependencies of the package"
             ~args:Arg.[]
             ~typ:(non_null (list (non_null info)))
             ~resolve:(fun _ p ->
-              let info = Package.info p in
-              info.Package.Info.rev_deps
+              Package.rev_deps p
               |> List.map (fun (name, cstr, _version) -> (name, cstr))
               |> get_info);
           field "optionalDependencies"
             ~doc:"The optional dependencies of the package"
             ~args:Arg.[]
             ~typ:(non_null (list (non_null info)))
-            ~resolve:(fun _ p ->
-              let info = Package.info p in
-              get_info info.Package.Info.depopts);
+            ~resolve:(fun _ p -> get_info (Package.depopts p));
           field "conflicts" ~doc:"The conflicts of the package"
             ~args:Arg.[]
             ~typ:(non_null (list (non_null info)))
-            ~resolve:(fun _ p ->
-              let info = Package.info p in
-              get_info info.Package.Info.conflicts);
+            ~resolve:(fun _ p -> get_info (Package.conflicts p));
           field "url" ~doc:"The url of the package"
             ~args:Arg.[]
             ~typ:url
-            ~resolve:(fun _ p ->
-              let info = Package.info p in
-              info.Package.Info.url);
+            ~resolve:(fun _ p -> Package.url p);
           field "publication"
             ~doc:"The timestamp of the publication date of the package"
             ~args:Arg.[]
             ~typ:(non_null float)
-            ~resolve:(fun _ p ->
-              let info = Package.info p in
-              info.Package.Info.publication);
+            ~resolve:(fun _ p -> Package.publication p);
+          field "buildStatus"
+            ~doc:
+              "Build results from check.ci.ocaml.org; null if no version of \
+               the package was checked"
+            ~args:Arg.[]
+            ~typ:build_status
+            ~resolve:(fun _ p -> package_build_status p);
         ])
 
 let packages_result =
@@ -284,7 +375,7 @@ let schema t : Dream.request Graphql_lwt.Schema.schema =
               ]
           ~resolve:(fun _ () name version ->
             Lwt.return (package_result name version t));
-        io_field "packgeByVersions" ~typ:(non_null packages_result)
+        io_field "packageByVersions" ~typ:(non_null packages_result)
           ~doc:
             "Returns the list of package versions that falls within two \
              specified version ranges or all versions of the package name if \

@@ -1,8 +1,9 @@
 (* Tutorial parser - adapted from ood-gen/lib/tutorial.ml *)
 
 open Import
+open Data_intf.Tutorial
 
-type section = [%import: Data_intf.Tutorial.section] [@@deriving show]
+type section = Data_intf.Tutorial.section
 
 let section_of_string = function
   | "getting-started" -> Ok GetStarted
@@ -11,32 +12,30 @@ let section_of_string = function
   | "guides" -> Ok Guides
   | s -> Error (`Msg ("Unknown section: " ^ s))
 
-type toc = [%import: Data_intf.Tutorial.toc] [@@deriving show]
+type toc = Data_intf.Tutorial.toc
 
 type contribute_link = [%import: Data_intf.Tutorial.contribute_link]
-[@@deriving of_yaml, show]
+[@@deriving of_yaml]
 
-type banner = [%import: Data_intf.Tutorial.banner] [@@deriving of_yaml, show]
+type banner = [%import: Data_intf.Tutorial.banner] [@@deriving of_yaml]
 
 type external_tutorial = [%import: Data_intf.Tutorial.external_tutorial]
-[@@deriving of_yaml, show]
+[@@deriving of_yaml]
 
 type recommended_next_tutorials =
   [%import: Data_intf.Tutorial.recommended_next_tutorials]
-[@@deriving of_yaml, show]
+[@@deriving of_yaml]
 
 type prerequisite_tutorials =
   [%import: Data_intf.Tutorial.prerequisite_tutorials]
-[@@deriving of_yaml, show]
+[@@deriving of_yaml]
 
 type search_document_section =
   [%import: Data_intf.Tutorial.search_document_section]
-[@@deriving of_yaml, show]
+[@@deriving of_yaml]
 
-type search_document = [%import: Data_intf.Tutorial.search_document]
-[@@deriving show]
-
-type t = [%import: Data_intf.Tutorial.t] [@@deriving show]
+type search_document = Data_intf.Tutorial.search_document
+type t = Data_intf.Tutorial.t
 
 type metadata = {
   id : string;
@@ -45,21 +44,38 @@ type metadata = {
   description : string;
   category : string;
   external_tutorial : external_tutorial option;
-  recommended_next_tutorials : recommended_next_tutorials option;
-  prerequisite_tutorials : prerequisite_tutorials option;
+  recommended_next_tutorials : recommended_next_tutorials; [@default []]
+  prerequisite_tutorials : prerequisite_tutorials; [@default []]
 }
-[@@deriving
-  of_yaml,
-    stable_record ~version:t ~remove:[ id ]
-      ~modify:
-        [ recommended_next_tutorials; prerequisite_tutorials; short_title ]
-      ~add:[ slug; fpath; section; toc; body_md; body_html ]]
+[@@deriving of_yaml]
 
-let of_metadata m =
-  metadata_to_t m ~slug:m.id
-    ~modify_recommended_next_tutorials:(function None -> [] | Some u -> u)
-    ~modify_prerequisite_tutorials:(function None -> [] | Some u -> u)
-    ~modify_short_title:(function None -> m.title | Some u -> u)
+let of_metadata ~fpath ~section ~toc ~body_md ~body_html
+    ({
+       id;
+       title;
+       short_title;
+       description;
+       category;
+       external_tutorial;
+       recommended_next_tutorials;
+       prerequisite_tutorials;
+     } :
+      metadata) : t =
+  {
+    title;
+    short_title = Option.value ~default:title short_title;
+    fpath;
+    slug = id;
+    description;
+    section;
+    category;
+    external_tutorial;
+    body_md;
+    toc;
+    body_html;
+    recommended_next_tutorials;
+    prerequisite_tutorials;
+  }
 
 exception Missing_Tutorial of string
 
@@ -93,7 +109,7 @@ let decode (fpath, (head, body_md)) =
     List.nth (Stdlib.String.split_on_char '/' fpath) 1
     |> section_of_string
     |> Result.get_ok ~error:(fun (`Msg msg) ->
-           Exn.Decode_error (fpath ^ ":" ^ msg))
+        Exn.Decode_error (fpath ^ ":" ^ msg))
   in
   let doc = Markdown.Content.of_string body_md in
   let toc = Markdown.Toc.generate ~start_level:2 ~max_level:4 doc in
@@ -120,7 +136,7 @@ module TutorialSearch = struct
       section =
         section
         |> Option.map (fun (s : Search.section) ->
-               { title = s.title; id = s.id });
+            { title = s.Search.title; id = s.Search.id });
       content = content |> List.map Search.block_to_string |> String.concat "\n";
       slug = metadata.id;
     }

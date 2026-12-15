@@ -15,14 +15,18 @@
   syndic
   ; JSON for watch scraper
   ezjsonm
+  ; JSON for the opam-health scraper
+  yojson
   ; XML for youtube scraper
   xmlm
+  ; HTML parsing for the keyword backfill
+  markup
   ; Common utilities
   unix
   uri
   yaml
-  str
+  re
   ptime
   fmt)
  (preprocess
-  (staged_pps ppx_deriving_yaml ppx_stable)))
+  (staged_pps ppx_deriving_yaml)))

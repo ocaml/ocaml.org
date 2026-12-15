@@ -2,17 +2,145 @@ module Import = Import
 open Import
 include Package
 module Info = Info
-module Statistics = Packages_stats
+module Publication_dates = Publication_dates
 open Package
 
-(* When this type changes, [Info.version] needs to be incremented to invalidate
-   the cache *)
+(* Fields of a package, read one at a time: the only way code outside this
+   library reads a package, so that the state can later be stored outside the
+   heap and decoded field by field. *)
+let synopsis t = t.info.Info.synopsis
+let description t = t.info.Info.description
+let authors t = t.info.Info.authors
+let maintainers t = t.info.Info.maintainers
+let license t = t.info.Info.license
+let homepage t = t.info.Info.homepage
+let tags t = t.info.Info.tags
+let dependencies t = t.info.Info.dependencies
+let rev_deps t = t.info.Info.rev_deps
+let rev_deps_count t = List.length t.info.Info.rev_deps
+let depopts t = t.info.Info.depopts
+let conflicts t = t.info.Info.conflicts
+let url t = t.info.Info.url
+let publication t = t.info.Info.publication
+let flags t = t.info.Info.flags
+
+module Opam_metadata = struct
+  type depext = { packages : string list; filter : string }
+
+  type t = {
+    dev_repo : string option;
+    bug_reports : string list;
+    available : string;
+    depends : string;
+    depopts : string;
+    conflicts : string;
+    conflict_class : string list;
+    depexts : depext list;
+    extensions : (string * string) list;
+  }
+
+  (* A dependency formula printed as the value of its field in an opam file
+     ([`Conj] for depends, [`Disj] for depopts and conflicts), with the printer
+     opam itself uses for these fields: [[ "ocaml" {>= "4.14"} ]], and [[]] when
+     empty. *)
+  let formula kind f =
+    OpamPrinter.FullPos.value
+      (OpamPp.print
+         OpamFormat.V.(package_formula kind (filtered_constraints ext_version))
+         f)
+
+  let of_opam (opam : OpamFile.OPAM.t) =
+    {
+      dev_repo = Option.map OpamUrl.to_string (OpamFile.OPAM.dev_repo opam);
+      bug_reports = OpamFile.OPAM.bug_reports opam;
+      available = OpamFilter.to_string (OpamFile.OPAM.available opam);
+      depends = formula `Conj (OpamFile.OPAM.depends opam);
+      depopts = formula `Disj (OpamFile.OPAM.depopts opam);
+      conflicts = formula `Disj (OpamFile.OPAM.conflicts opam);
+      conflict_class =
+        List.map OpamPackage.Name.to_string (OpamFile.OPAM.conflict_class opam);
+      depexts =
+        List.map
+          (fun (pkgs, filter) ->
+            {
+              packages =
+                List.map OpamSysPkg.to_string (OpamSysPkg.Set.elements pkgs);
+              filter = OpamFilter.to_string filter;
+            })
+          (OpamFile.OPAM.depexts opam);
+      extensions =
+        OpamStd.String.Map.bindings (OpamFile.OPAM.extensions opam)
+        |> List.map (fun (k, v) -> (k, OpamPrinter.FullPos.value v));
+    }
+end
+
+(* The reason names the file, a path on the server: it is logged here, and
+   callers only learn which kind of failure it was. *)
+let opam_metadata ?repo t =
+  let name = Name.to_string t.name in
+  let version = Version.to_string t.version in
+  let failed reason =
+    Logs.warn (fun m ->
+        m "Cannot read the opam file of %s.%s: %s" name version reason)
+  in
+  match Opam_repository.opam_file ?repo name (name ^ "." ^ version) with
+  | Ok opam -> Ok (Opam_metadata.of_opam opam)
+  | Error (`Unreadable reason) ->
+      failed reason;
+      Error `Unreadable
+  | Error (`Unparsable reason) ->
+      failed reason;
+      Error `Unparsable
+
+module Statistics = struct
+  type t = {
+    nb_packages : int;
+    nb_update_week : int;
+    nb_packages_month : int;
+    newest_packages : (Package.t * string) list;
+    recently_updated : Package.t list;
+    most_revdeps : (Package.t * int) list;
+  }
+
+  let package ({ name; version; info } : Packages_stats.package_stat) =
+    { name; version; info }
+
+  let of_persisted (s : Packages_stats.t) =
+    {
+      nb_packages = s.nb_packages;
+      nb_update_week = s.nb_update_week;
+      nb_packages_month = s.nb_packages_month;
+      newest_packages =
+        List.map (fun (p, date) -> (package p, date)) s.newest_packages;
+      recently_updated = List.map package s.recently_updated;
+      most_revdeps = List.map (fun (p, n) -> (package p, n)) s.most_revdeps;
+    }
+end
+
+(* The latest version of a package, with the fields search matches on
+   case-folded once, instead of on every query. *)
+type search_entry = {
+  package : t;
+  folded_name : string;
+  folded_synopsis : string;
+  folded_description : string;
+  folded_tags : string list;
+  folded_authors : string list;
+  rev_deps_count : int;
+}
+
+(* The durable fields are those of [Package_state.t]; [docs] and [search_index]
+   are runtime caches, never persisted. *)
 type state = {
   version : string;
   mutable opam_repository_commit : string option;
   mutable packages : Info.t Version.Map.t Name.Map.t;
-  mutable stats : Statistics.t option;
+  mutable stats : Packages_stats.t option;
   docs : Documentation.doc_cache;
+  mutable search_index :
+    (Info.t Version.Map.t Name.Map.t * search_entry list) option;
+      (** Not persisted: built by [search] from the [packages] it is paired
+          with, and rebuilt once [packages] is replaced. *)
 }
 
 let mockup_state (pkgs : t list) =
@@ -31,87 +159,36 @@ let mockup_state (pkgs : t list) =
     packages;
     opam_repository_commit = None;
     stats = None;
-    docs = Documentation.doc_cache_empty;
+    docs = Documentation.doc_cache_create ();
+    search_index = None;
   }
 
-let read_versions package_name versions =
-  let open Lwt.Syntax in
-  Lwt_list.fold_left_s
-    (fun acc package_version ->
-      match OpamPackage.of_string_opt package_version with
-      | Some pkg -> (
-          let+ opam_opt =
-            Opam_repository.opam_file package_name package_version
-          in
-          match opam_opt with
-          | Some opam -> Version.Map.add pkg.version opam acc
-          | None ->
-              Logs.err (fun m ->
-                  m "Failed to read opam file for %S %s" package_name
-                    package_version);
-              acc)
-      | None ->
-          Logs.err (fun m -> m "Invalid pacakge version %S" package_name);
-          Lwt.return acc)
-    Version.Map.empty versions
+let to_snapshot t : Package_state.t =
+  {
+    version = t.version;
+    opam_repository_commit = t.opam_repository_commit;
+    packages = t.packages;
+    stats = t.stats;
+  }
 
-let read_packages () =
-  let open Lwt.Syntax in
-  let t0 = Unix.gettimeofday () in
-  let packages_and_versions = Opam_repository.list_packages_and_versions () in
-  let t1 = Unix.gettimeofday () in
-  Logs.info (fun log -> log "List packages: %.2fs" (t1 -. t0));
-  let+ result =
-    Lwt_list.fold_left_s
-      (fun acc (package_name, versions) ->
-        match Name.of_string package_name with
-        | exception ex ->
-            Logs.err (fun m ->
-                m "Invalid package name %S: %s" package_name
-                  (Printexc.to_string ex));
-            Lwt.return acc
-        | _name ->
-            let+ versions = read_versions package_name versions in
-            Name.Map.add (Name.of_string package_name) versions acc)
-      Name.Map.empty packages_and_versions
-  in
-  let t2 = Unix.gettimeofday () in
-  Logs.info (fun log -> log "Read opam files: %.2fs" (t2 -. t1));
-  result
+(* [docs] and [search_index] are not persisted; they are runtime caches, rebuilt
+   empty here. *)
+let of_snapshot (v : Package_state.t) =
+  {
+    version = v.version;
+    opam_repository_commit = v.opam_repository_commit;
+    packages = v.packages;
+    stats = v.stats;
+    docs = Documentation.doc_cache_create ();
+    search_index = None;
+  }
 
-let try_load_state () =
-  let exception Invalid_version in
-  let state_path = Config.package_state_path in
-  Logs.info (fun m -> m "State cache file: %s" (Fpath.to_string state_path));
-  try
-    let channel = open_in (Fpath.to_string state_path) in
-    Fun.protect
-      (fun () ->
-        let v = (Marshal.from_channel channel : state) in
-        if Info.version <> v.version then raise Invalid_version;
-        Logs.info (fun f ->
-            f "Package state loaded (%d packages, opam commit %s)"
-              (Name.Map.cardinal v.packages)
-              (Option.value ~default:"" v.opam_repository_commit));
-        v)
-      ~finally:(fun () -> close_in channel)
-  with Failure _ | Sys_error _ | Invalid_version | End_of_file ->
-    Logs.info (fun f -> f "Package state starting from scratch");
-    {
-      opam_repository_commit = None;
-      version = Info.version;
-      packages = Name.Map.empty;
-      stats = None;
-      docs = Documentation.doc_cache_empty;
-    }
+let load_state_from state_path = of_snapshot (Package_state.load state_path)
+let try_load_state () = load_state_from Paths.package_state
 
-let save_state t =
-  Logs.info (fun f -> f "Package state saved");
-  let state_path = Config.package_state_path in
-  let channel = open_out_bin (Fpath.to_string state_path) in
-  Fun.protect
-    (fun () -> Marshal.to_channel channel t [])
-    ~finally:(fun () -> close_out channel)
+let save_state_to state_path t =
+  Package_state.write state_path (to_snapshot t);
+  Logs.info (fun f -> f "Package state saved")
 
 let has_flag flag (info : Info.t) = List.exists (( = ) flag) info.flags
 
@@ -130,73 +207,160 @@ let get_latest' packages name =
       select_latest versions
       |> Option.map (fun (version, info) -> { version; info; name }))
 
-let time_it_lwt name f =
-  let open Lwt.Syntax in
+(* The state file's identity: the builder renames each new version over it, so a
+   new inode means a new version. The inode alone is not enough: once the file
+   the server loaded is gone (replaced by one it failed to read, for instance),
+   its inode can be reused by the next version. The modification time and size
+   tell them apart. *)
+let file_id path =
+  match Unix.stat (Fpath.to_string path) with
+  | st ->
+      Some (st.Unix.st_dev, st.Unix.st_ino, st.Unix.st_mtime, st.Unix.st_size)
+  | exception Unix.Unix_error _ -> None
+
+(* Swap in the version of the state the builder wrote, or say why it can't be
+   read, in which case the current state is kept. Reading takes about 0.17s on
+   the event loop. *)
+let reload t path =
   let t0 = Unix.gettimeofday () in
-  let+ result = f () in
-  let t1 = Unix.gettimeofday () in
-  Logs.info (fun log -> log "%s: %.2fs" name (t1 -. t0));
-  result
+  match Package_state.read path with
+  | Ok v ->
+      t.packages <- v.packages;
+      t.stats <- v.stats;
+      t.opam_repository_commit <- v.opam_repository_commit;
+      Logs.info (fun m ->
+          m "Reload package state: %.2fs" (Unix.gettimeofday () -. t0));
+      Logs.info (fun m ->
+          m "Package state reloaded (%d packages, opam commit %s)"
+            (Name.Map.cardinal v.packages)
+            (Option.value ~default:"" v.opam_repository_commit));
+      Ok ()
+  | Error _ as e -> e
 
-let update ~commit t =
-  let open Lwt.Syntax in
-  Logs.info (fun m -> m "Opam repository is currently at %s" commit);
-  t.opam_repository_commit <- Some commit;
-  Logs.info (fun m -> m "Updating opam package list");
-  let* packages = time_it_lwt "Read packages" (fun () -> read_packages ()) in
-  let* packages =
-    time_it_lwt "Compute package info" (fun () -> Info.of_opamfiles packages)
+(* OCaml numbers signals its own way (negative numbers): name the likely
+   ones. *)
+let pp_signal f n =
+  let names =
+    [
+      (Sys.sigkill, "SIGKILL");
+      (Sys.sigterm, "SIGTERM");
+      (Sys.sigsegv, "SIGSEGV");
+      (Sys.sigabrt, "SIGABRT");
+      (Sys.sigint, "SIGINT");
+    ]
   in
-  let+ stats =
-    time_it_lwt "Compute statistics" (fun () -> Statistics.compute packages)
+  match List.assoc_opt n names with
+  | Some name -> Fmt.string f name
+  | None -> Fmt.pf f "signal %d" n
+
+let pp_status f = function
+  | Unix.WEXITED n -> Fmt.pf f "exited with status %d" n
+  | Unix.WSIGNALED n when n = Sys.sigkill ->
+      Fmt.pf f "was killed by SIGKILL (after %.0fs, or out of memory)"
+        Config.package_builder_timeout
+  | Unix.WSIGNALED n -> Fmt.pf f "was killed by %a" pp_signal n
+  | Unix.WSTOPPED n -> Fmt.pf f "was stopped by %a" pp_signal n
+
+(* Run the package-state builder, which pulls opam-repository, rebuilds the
+   state and writes it, then load the new version if there is one. The server
+   itself never touches the clone nor computes the state. A failed, crashed or
+   timed-out builder leaves the current state in place, and the next poll tries
+   again. Never raises.
+
+   The builder is told the commit of the state the server holds, so that a poll
+   that finds nothing new exits without reading the state. It is not told when
+   the file on disk is not the one the server loaded, typically because a reload
+   failed: the builder then reads the file and rebuilds it if it is unreadable,
+   and the server retries the reload. Each failure in a row is counted in the
+   log, with the commit still served, so that a builder that keeps failing (for
+   instance, killed for memory at every poll, see
+   [OCAMLORG_PACKAGE_BUILDER_OOM_SCORE_ADJ]) shows as a stale state.
+
+   [Lwt_process] forks: this relies on the server never spawning a domain, after
+   which OCaml 5 refuses [Unix.fork]. *)
+let refresh t ~loaded ~failures =
+  let open Lwt.Syntax in
+  let path = Paths.package_state in
+  let builder = Config.package_builder in
+  let commit =
+    match t.opam_repository_commit with
+    | Some c when file_id path = !loaded -> [ "--commit"; c ]
+    | Some _ | None -> []
   in
-  t.packages <- packages;
-  t.stats <- Some stats;
-  Logs.info (fun m -> m "Loaded %d packages" (Name.Map.cardinal packages))
-
-let maybe_update t commit =
-  let open Lwt.Syntax in
-  match t.opam_repository_commit with
-  | Some v when v = commit -> Lwt.return ()
-  | _ ->
-      Logs.info (fun m -> m "Update server state");
-      let+ () = update ~commit t in
-      save_state t
-
-let rec poll_for_opam_packages ~polling v =
-  let open Lwt.Syntax in
-  let* () = Lwt_unix.sleep (float_of_int polling) in
-  let* () =
+  let cmd =
+    ( "",
+      Array.of_list
+        ([
+           builder;
+           "--nice";
+           string_of_int Config.package_builder_nice;
+           "--oom-score-adj";
+           string_of_int Config.package_builder_oom_score_adj;
+         ]
+        @ commit
+        @ [ Fpath.to_string path ]) )
+  in
+  let+ status =
     Lwt.catch
       (fun () ->
-        Logs.info (fun m -> m "Opam repo: git pull");
-        let* commit = Opam_repository.pull () in
-        maybe_update v commit)
-      (fun exn ->
-        Logs.err (fun m ->
-            m "Failed to update the opam package list: %s"
-              (Printexc.to_string exn));
-        Lwt.return ())
+        Lwt.map Result.ok
+          (Lwt_process.exec ~timeout:Config.package_builder_timeout
+             ~stdin:`Close ~stdout:`Keep ~stderr:`Keep cmd))
+      (fun e -> Lwt.return (Error e))
   in
-  poll_for_opam_packages ~polling v
+  let failed pp =
+    incr failures;
+    Logs.err (fun m ->
+        m
+          "Package state builder %s %a (%d in a row): keeping the current \
+           state, opam commit %s"
+          builder pp () !failures
+          (Option.value ~default:"none" t.opam_repository_commit))
+  in
+  match status with
+  | Ok (Unix.WEXITED 0) -> (
+      let id = file_id path in
+      if id = None || id = !loaded then failures := 0
+      else
+        match reload t path with
+        | Ok () ->
+            loaded := id;
+            failures := 0
+        | Error e ->
+            failed (fun f () ->
+                Fmt.pf f "wrote a state that can't be read (%s)" e))
+  | Ok status -> failed (fun f () -> pp_status f status)
+  | Error e ->
+      failed (fun f () -> Fmt.pf f "failed to run: %s" (Printexc.to_string e))
 
+let rec poll t ~loaded ~failures =
+  let open Lwt.Syntax in
+  let* () = Lwt_unix.sleep (float_of_int Config.opam_polling) in
+  let* () = refresh t ~loaded ~failures in
+  poll t ~loaded ~failures
+
+(* The first refresh must not raise either: an exception escaping [Lwt.async]
+   reaches [Lwt.async_exception_hook], which exits the process until Dream
+   replaces it on the first request, and would in any case kill this task before
+   polling starts. *)
 let init ?(disable_polling = false) () =
   let open Lwt.Syntax in
+  let loaded = ref (file_id Paths.package_state) in
+  let failures = ref 0 in
   let state = try_load_state () in
   Lwt.async (fun () ->
-      let* commit = Opam_repository.(if exists () then pull else clone) () in
-      let* () = maybe_update state commit in
-      if disable_polling then Lwt.return_unit
-      else poll_for_opam_packages ~polling:Config.opam_polling state);
+      let* () = refresh state ~loaded ~failures in
+      if disable_polling then Lwt.return_unit else poll state ~loaded ~failures);
   state
 
 let all_latest t =
   t.packages |> Name.Map.bindings
   |> List.filter_map (fun (name, versions) ->
-         select_latest versions
-         |> Option.map (fun (version, info) -> { name; version; info }))
+      select_latest versions
+      |> Option.map (fun (version, info) -> { name; version; info }))
 
-let stats t = t.stats
+let stats t = Option.map Statistics.of_persisted t.stats
+let count_latest t = Name.Map.cardinal t.packages
 
 let get_by_name t name =
   t.packages |> Name.Map.find_opt name
@@ -222,13 +386,13 @@ let version_statuses info =
 let get_versions t name =
   t.packages |> Name.Map.find_opt name
   |> Option.map (fun p ->
-         p |> Version.Map.bindings
-         |> List.map (fun (version, info) ->
-                {
-                  version;
-                  opam_repository_date = info.Info.publication;
-                  statuses = version_statuses info;
-                }))
+      p |> Version.Map.bindings
+      |> List.map (fun (version, info) ->
+          {
+            version;
+            opam_repository_date = info.Info.publication;
+            statuses = version_statuses info;
+          }))
   |> Option.value ~default:[]
   |> List.sort (fun v1 v2 -> Version.compare v2.version v1.version)
 
@@ -241,32 +405,57 @@ let get t name version =
 
 module Package_info = Package_info
 
-let doc_exists t name version =
+(* Whether the documentation of [version] was built: [Ok (Some version)] when it
+   was, [Ok None] when it was not (no status, or a failed build), [Error ()]
+   when its status could not be read. *)
+let doc_exists ?get:fetch ?now t name version =
   let package = get t name version in
   let open Lwt.Syntax in
   match package with
-  | None -> Lwt.return None
+  | None -> Lwt.return (Ok None)
   | Some package -> (
-      let* doc_stat = Documentation.status ~kind:`Package t.docs package in
+      let+ doc_stat =
+        Documentation.status_result ?get:fetch ?now ~kind:`Package t.docs
+          package
+      in
       match doc_stat with
-      | Some { failed = false; _ } -> Lwt.return (Some version)
-      | _ -> Lwt.return None)
+      | Ok (Some { failed = false; _ }) -> Ok (Some version)
+      | Ok _ -> Ok None
+      | Error () -> Error ())
 
-let latest_documented_version t name =
-  let rec aux vlist =
+(* [get] and [now] are the fetch and the clock, for tests. *)
+let find_latest_documented_version ?get:fetch ?now t name =
+  let rec aux fuel vlist =
     let open Lwt.Syntax in
     match vlist with
-    | [] -> Lwt.return None
+    | [] -> Lwt.return (Ok None)
+    | _ when fuel <= 0 ->
+        (* Give up rather than probe every version: on a cold cache each step is
+           one sequential status.json fetch against the docs backend. See
+           ocaml/ocaml.org#3888. *)
+        Lwt.return (Ok None)
     | _ -> (
         let version = List.hd vlist in
-        let* doc = doc_exists t name version in
+        let* doc = doc_exists ?get:fetch ?now t name version in
         match doc with
-        | Some version -> Lwt.return (Some version)
-        | None -> aux (List.tl vlist))
+        | Ok (Some version) -> Lwt.return (Ok (Some version))
+        | Ok None -> aux (fuel - 1) (List.tl vlist)
+        | Error () ->
+            (* docs-ci failed to answer for this version (an error status, the
+               timeout, a body that does not parse). Stop: an older version is
+               not the latest documented one, and when docs-ci hangs, each
+               further probe would wait the full fetch timeout, which the short
+               TTL of a failure would not save the next call from. *)
+            Lwt.return (Error ()))
   in
   match get_versions t name with
-  | [] -> Lwt.return None
-  | vlist -> aux (vlist |> List.map (fun v -> v.version))
+  | [] -> Lwt.return (Ok None)
+  | vlist ->
+      aux Config.latest_documented_version_depth
+        (vlist |> List.map (fun v -> v.version))
+
+let latest_documented_version t name = find_latest_documented_version t name
+let latest_documented_version_depth = Config.latest_documented_version_depth
 
 let is_latest_version t name version =
   match get_latest t name with
@@ -279,10 +468,16 @@ module Search : sig
   val to_request : string -> search_request
 
   val match_request :
-    is_author_match:(string -> string -> bool) -> search_request -> t -> bool
+    is_author_match:(string -> string -> bool) ->
+    search_request ->
+    search_entry ->
+    bool
 
-  val compare : search_request -> t -> t -> int
-  val compare_by_popularity : search_request -> t -> t -> int
+  val relevance : search_request -> search_entry -> float
+  (** Higher is better. *)
+
+  val relevance_by_popularity : search_request -> search_entry -> float
+  (** [relevance], weighted by the number of reverse dependencies. *)
 end = struct
   type search_constraint =
     | Tag of string
@@ -311,7 +506,7 @@ end = struct
     Re.compile atom
 
   let to_request str =
-    let str = String.lowercase_ascii str in
+    let str = Ocamlorg.Import.String.fold str in
     let to_constraint = function
       | [ _; s ] -> Any s
       | [ _; "tag:"; s ] -> Tag s
@@ -329,25 +524,24 @@ end = struct
         |> to_constraint)
       g
 
-  let match_ f s pattern = f (String.lowercase_ascii @@ s) pattern
+  (* The entry's fields are already case-folded, like the pattern. *)
+  let match_tag ?(f = String.contains_s) pattern entry =
+    List.exists (fun tag -> f tag pattern) entry.folded_tags
 
-  let match_tag ?(f = String.contains_s) pattern package =
-    List.exists (fun tag -> match_ f tag pattern) package.info.tags
+  let match_name ?(f = String.contains_s) pattern entry =
+    f entry.folded_name pattern
 
-  let match_name ?(f = String.contains_s) pattern package =
-    match_ f (Name.to_string package.name) pattern
+  let match_synopsis ?(f = String.contains_s) pattern entry =
+    f entry.folded_synopsis pattern
 
-  let match_synopsis ?(f = String.contains_s) pattern package =
-    match_ f package.info.synopsis pattern
+  let match_description ?(f = String.contains_s) pattern entry =
+    f entry.folded_description pattern
 
-  let match_description ?(f = String.contains_s) pattern package =
-    match_ f package.info.description pattern
+  let match_author ?(f = String.contains_s) pattern entry =
+    List.exists (fun author -> f author pattern) entry.folded_authors
 
-  let match_author ?(f = String.contains_s) pattern package =
-    List.exists (fun tag -> match_ f tag pattern) package.info.authors
-
-  let match_constraint ~is_author_match (package : t) (cst : search_constraint)
-      =
+  let match_constraint ~is_author_match (package : search_entry)
+      (cst : search_constraint) =
     match cst with
     | Tag pattern -> match_tag pattern package
     | Name pattern -> match_name pattern package
@@ -414,27 +608,50 @@ end = struct
 
   let adjust_score_by_popularity query p =
     (score p query |> score_to_float)
-    *. (1.0 +. Float.log (Float.of_int (List.length p.info.rev_deps + 1)))
+    *. (1.0 +. Float.log (Float.of_int (p.rev_deps_count + 1)))
 
-  let compare query p1 p2 =
-    let s1 = score p1 query |> score_to_float in
-    let s2 = score p2 query |> score_to_float in
-    Float.compare s2 s1
-
-  let compare_by_popularity query p1 p2 =
-    let s1 = adjust_score_by_popularity query p1 in
-    let s2 = adjust_score_by_popularity query p2 in
-    Float.compare s2 s1
+  let relevance query p = score p query |> score_to_float
+  let relevance_by_popularity = adjust_score_by_popularity
 end
 
+(* The latest version of every package, in [all_latest] order, with its search
+   fields case-folded. Built on the first search after [t.packages] is replaced,
+   about 0.03 s, instead of folding every package's text again on every
+   query. *)
+let search_index t =
+  match t.search_index with
+  | Some (packages, index) when packages == t.packages -> index
+  | _ ->
+      let fold = Ocamlorg.Import.String.fold in
+      let index =
+        all_latest t
+        |> List.map (fun (package : t) ->
+            {
+              package;
+              folded_name = fold (Name.to_string package.name);
+              folded_synopsis = fold package.info.synopsis;
+              folded_description = fold package.info.description;
+              folded_tags = List.map fold package.info.tags;
+              folded_authors = List.map fold package.info.authors;
+              rev_deps_count = List.length package.info.rev_deps;
+            })
+      in
+      t.search_index <- Some (t.packages, index);
+      index
+
 let search ~is_author_match ?(sort_by_popularity = false) t query =
-  let compare =
-    Search.(if sort_by_popularity then compare_by_popularity else compare)
-  in
   let request = Search.to_request query in
-  all_latest t
+  let score =
+    Search.(if sort_by_popularity then relevance_by_popularity else relevance)
+      request
+  in
+  (* Score each package once, not on every comparison. The sort is stable, so
+     packages with equal scores keep their order. *)
+  search_index t
   |> List.filter (Search.match_request ~is_author_match request)
-  |> List.sort (compare request)
+  |> List.map (fun e -> (score e, e))
+  |> List.stable_sort (fun (s1, _) (s2, _) -> Float.compare s2 s1)
+  |> List.map (fun (_, e) -> e.package)
 
 module Documentation = struct
   include Documentation
@@ -443,4 +660,17 @@ module Documentation = struct
     search_index_digest ~kind state.docs pkg
 
   let status ~kind state pkg = status ~kind state.docs pkg
+  let status_result ~kind state pkg = status_result ~kind state.docs pkg
+
+  module For_testing = struct
+    let status ~get ~now ~kind state pkg =
+      Documentation.status ~get ~now ~kind state.docs pkg
+
+    let latest_documented_version ~get ~now state name =
+      find_latest_documented_version ~get ~now state name
+
+    let http_get = Documentation.http_get
+    let package_caches_ttl = Config.package_caches_ttl
+    let doc_negative_ttl = Config.doc_negative_ttl
+  end
 end

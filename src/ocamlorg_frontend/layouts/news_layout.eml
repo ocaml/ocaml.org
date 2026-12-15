@@ -30,6 +30,7 @@ let single_column_layout
 ?use_swiper
 ?styles
 ?alternate
+?robots
 ~title
 ~description
 ~canonical
@@ -40,6 +41,7 @@ inner_html
   ?use_swiper
   ?styles
   ?alternate
+  ?robots
   ~title
   ~description
   ~canonical

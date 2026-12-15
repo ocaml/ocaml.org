@@ -35,12 +35,13 @@
  (depends
   (ocaml
    (>= 5.2.0))
-  ppx_deriving
   cohttp
+  cohttp-lwt
   cohttp-lwt-unix
   bos
   crunch
-  mirage-kv-mem
+  (dream
+   (>= 1.0.0~alpha8))
   dream-accept
   dream-encoding
   (graphql
@@ -50,6 +51,8 @@
   logs
   (cmarkit
    (>= 0.2.0))
+  (uucp
+   (>= 15.0.0))
   opam-format
   (timedesc
    (>= 2.0.0))
@@ -60,29 +63,26 @@
   (river
    (>= 0.6))
   syndic
-  ounit
   (alcotest :with-test)
   (mdx
    (and
     :with-test
     (>= 1.10.0)))
-  uucp
   ; tools/data-packer
   ppx_deriving_yaml
+  yaml
   ppx_import
-  ppx_stable
   ezjsonm
-  lambdasoup
+  markup
   ptime
   ppx_deriving_yojson
+  repr
+  ppx_repr
   (cmdliner
    (>= 1.1.0))
   xmlm
   uri
   ; tools/data-packer (experimental)
-  bin_prot
-  ppx_bin_prot
-  bigstringaf
   re))
 
 (dialect

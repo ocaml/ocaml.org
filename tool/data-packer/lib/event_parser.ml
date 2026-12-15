@@ -1,8 +1,9 @@
 (* Event parser - adapted from ood-gen/lib/event.ml *)
 
 open Import
+open Data_intf.Event
 
-type event_type = [%import: Data_intf.Event.event_type] [@@deriving show]
+type event_type = Data_intf.Event.event_type
 
 let event_type_of_string = function
   | "meetup" -> Ok Meetup
@@ -16,15 +17,13 @@ let event_type_of_yaml = function
   | `String s -> event_type_of_string s
   | _ -> Error (`Msg "Expected a string for event type")
 
-type location = [%import: Data_intf.Event.location] [@@deriving of_yaml, show]
+type location = [%import: Data_intf.Event.location] [@@deriving of_yaml]
 
 type recurring_event = [%import: Data_intf.Event.recurring_event]
-[@@deriving of_yaml, show]
+[@@deriving of_yaml]
 
-type utc_datetime = [%import: Data_intf.Event.utc_datetime]
-[@@deriving of_yaml, show]
-
-type t = [%import: Data_intf.Event.t] [@@deriving show]
+type utc_datetime = [%import: Data_intf.Event.utc_datetime] [@@deriving of_yaml]
+type t = Data_intf.Event.t
 
 let recurring_event_all () : recurring_event list =
   Utils.yaml_sequence_file recurring_event_of_yaml "events/recurring.yml"
@@ -42,14 +41,39 @@ type metadata = {
   recurring_event_slug : string option;
   event_type : event_type option;
 }
-[@@deriving
-  of_yaml,
-    stable_record ~version:t
-      ~add:[ slug; body_md; body_html; recurring_event ]
-      ~remove:[ recurring_event_slug ] ~set:[ event_type ],
-    show { with_path = false }]
+[@@deriving of_yaml]
 
-let of_metadata m = metadata_to_t m ~slug:(Utils.slugify m.title)
+let of_metadata ~body_md ~body_html ~recurring_event ~event_type
+    ({
+       title;
+       url;
+       country;
+       city;
+       location;
+       submission_deadline;
+       author_notification_date;
+       starts;
+       ends;
+       recurring_event_slug = _;
+       event_type = _;
+     } :
+      metadata) : t =
+  {
+    title;
+    url;
+    slug = Utils.slugify title;
+    country;
+    city;
+    location;
+    starts;
+    submission_deadline;
+    author_notification_date;
+    ends;
+    body_md;
+    body_html;
+    recurring_event;
+    event_type;
+  }
 
 let decode (recurring_events : recurring_event list) (fpath, (head, body_md)) =
   let metadata =
@@ -88,9 +112,9 @@ let decode (recurring_events : recurring_event list) (fpath, (head, body_md)) =
                  "Event %s (%s) has type %s but its linked recurring event %s \
                   has type %s"
                  metadata.title metadata.starts.yyyy_mm_dd
-                 (show_event_type from_upcoming)
+                 (string_of_event_type from_upcoming)
                  (Option.get metadata.recurring_event_slug)
-                 (show_event_type from_recurring))
+                 (string_of_event_type from_recurring))
         | Some _, Some from_recurring -> from_recurring
       in
       of_metadata ~body_md ~body_html ~recurring_event ~event_type metadata)
@@ -99,12 +123,12 @@ let decode (recurring_events : recurring_event list) (fpath, (head, body_md)) =
 let all () =
   Utils.map_md_files (decode (recurring_event_all ())) "events/*.md"
   |> Stdlib.List.sort (fun (e1 : t) (e2 : t) ->
-         let t1 =
-           e1.starts.yyyy_mm_dd ^ " "
-           ^ Option.value ~default:"00:00" e1.starts.utc_hh_mm
-         in
-         let t2 =
-           e2.starts.yyyy_mm_dd ^ " "
-           ^ Option.value ~default:"00:00" e2.starts.utc_hh_mm
-         in
-         String.compare t1 t2)
+      let t1 =
+        e1.starts.yyyy_mm_dd ^ " "
+        ^ Option.value ~default:"00:00" e1.starts.utc_hh_mm
+      in
+      let t2 =
+        e2.starts.yyyy_mm_dd ^ " "
+        ^ Option.value ~default:"00:00" e2.starts.utc_hh_mm
+      in
+      String.compare t1 t2)

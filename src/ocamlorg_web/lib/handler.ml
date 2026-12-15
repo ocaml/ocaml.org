@@ -7,6 +7,11 @@ let http_or_404 ?(not_found = Ocamlorg_frontend.not_found) opt f =
 (* short-circuiting 404 error operator *)
 let ( let</>? ) opt = http_or_404 opt
 
+(* Today's date in local time, as "YYYY-MM-DD" like the dates in [Data]. *)
+let today () =
+  let tm = Unix.localtime (Unix.gettimeofday ()) in
+  Printf.sprintf "%04d-%02d-%02d" (tm.tm_year + 1900) (tm.tm_mon + 1) tm.tm_mday
+
 let index _req =
   Dream.html
     (Ocamlorg_frontend.home ~latest_release:Data.Release.latest
@@ -22,32 +27,19 @@ let learn _req =
   Dream.html (Ocamlorg_frontend.learn ~papers ~latest_version)
 
 let learn_get_started req =
-  let tutorials =
-    Data.Tutorial.all
-    |> List.filter (fun (t : Data.Tutorial.t) -> t.section = GetStarted)
-  in
-  Dream.redirect req (Url.tutorial (List.hd tutorials).slug)
+  Dream.redirect req
+    (Url.tutorial (Data.Tutorial.first_in_section GetStarted).slug)
 
 let learn_language req =
-  let tutorials =
-    Data.Tutorial.all
-    |> List.filter (fun (t : Data.Tutorial.t) -> t.section = Language)
-  in
-  Dream.redirect req (Url.tutorial (List.hd tutorials).slug)
+  Dream.redirect req
+    (Url.tutorial (Data.Tutorial.first_in_section Language).slug)
 
 let learn_guides req =
-  let tutorials =
-    Data.Tutorial.all
-    |> List.filter (fun (t : Data.Tutorial.t) -> t.section = Guides)
-  in
-  Dream.redirect req (Url.tutorial (List.hd tutorials).slug)
+  Dream.redirect req (Url.tutorial (Data.Tutorial.first_in_section Guides).slug)
 
 let learn_platform req =
-  let tutorials =
-    Data.Tutorial.all
-    |> List.filter (fun (t : Data.Tutorial.t) -> t.section = Platform)
-  in
-  Dream.redirect req (Url.tutorial (List.hd tutorials).slug)
+  Dream.redirect req
+    (Url.tutorial (Data.Tutorial.first_in_section Platform).slug)
 
 let community _req =
   let query = Dream.query _req "e" in
@@ -63,42 +55,19 @@ let community _req =
   let selected_event =
     match query with Some s -> string_to_event_type s | _ -> None
   in
-  let current_date =
-    let open Unix in
-    let tm = localtime (Unix.gettimeofday ()) in
-    Format.asprintf "%04d-%02d-%02d" (tm.tm_year + 1900) (tm.tm_mon + 1)
-      tm.tm_mday
-  in
+  let current_date = today () in
   let upcoming_events =
-    List.filter
-      (fun (e : Data.Event.t) ->
-        e.starts.yyyy_mm_dd >= current_date
-        || Option.is_some e.ends
-           && e.ends
-              |> Option.map (fun (e : Data.Event.utc_datetime) -> e.yyyy_mm_dd)
-              |> Option.get >= current_date)
-      Data.Event.all
+    List.filter (Data.Event.is_upcoming ~today:current_date) Data.Event.all
     |> (match query with
-       | None | Some "All" -> fun e -> e
-       | _ ->
-           List.filter (fun (event : Data.Event.t) ->
-               match selected_event with
-               | None -> false
-               | Some eventType -> event.event_type = eventType))
+      | None | Some "All" -> fun e -> e
+      | _ ->
+          List.filter (fun (event : Data.Event.t) ->
+              match selected_event with
+              | None -> false
+              | Some eventType -> event.event_type = eventType))
     |> Ocamlorg.Import.List.take 6
   in
-  let event_types =
-    Data.Event.all
-    |> List.map (fun (event : Data.Event.t) ->
-           match event.event_type with
-           | Meetup -> "Meetup"
-           | Conference -> "Conference"
-           | Seminar -> "Seminar"
-           | Hackathon -> "Hackathon"
-           | Retreat -> "Retreat")
-    |> List.sort_uniq String.compare
-  in
-  let events = (upcoming_events, event_types) in
+  let events = (upcoming_events, Data.Event.types) in
   let old_conferences =
     match
       List.filter
@@ -115,7 +84,7 @@ let community _req =
     | [ a; b ] -> [ a; b ]
     | a :: b :: c :: _ -> [ a; b; c ]
   in
-  let jobs_with_count = (jobs, List.length Data.Job.all) in
+  let jobs_with_count = (jobs, Data.Job.count) in
   let outreachy_latest_project =
     match Data.Outreachy.all with
     | [] -> []
@@ -138,33 +107,15 @@ let events _req =
   let recurring_event_location = Dream.query _req "recurring_event_location" in
   let recurring_events = Data.Event.RecurringEvent.all in
 
-  let current_date =
-    let open Unix in
-    let tm = localtime (Unix.gettimeofday ()) in
-    Format.asprintf "%04d-%02d-%02d" (tm.tm_year + 1900) (tm.tm_mon + 1)
-      tm.tm_mday
-  in
+  let current_date = today () in
   let upcoming_events =
-    List.filter
-      (fun (e : Data.Event.t) ->
-        e.starts.yyyy_mm_dd >= current_date
-        || Option.is_some e.ends
-           && e.ends
-              |> Option.map (fun (e : Data.Event.utc_datetime) -> e.yyyy_mm_dd)
-              |> Option.get >= current_date)
-      Data.Event.all
-  in
-  let string_of_event_type = function
-    | Data.Event.Meetup -> "Meetup"
-    | Data.Event.Conference -> "Conference"
-    | Data.Event.Seminar -> "Seminar"
-    | Data.Event.Hackathon -> "Hackathon"
-    | Data.Event.Retreat -> "Retreat"
+    List.filter (Data.Event.is_upcoming ~today:current_date) Data.Event.all
   in
   let extract_event_types (type a) (events : a list)
       (get_event_type : a -> Data.Event.event_type) =
     events
-    |> List.map (fun event -> string_of_event_type (get_event_type event))
+    |> List.map (fun event ->
+        Data.Event.string_of_event_type (get_event_type event))
     |> List.sort_uniq String.compare
   in
   let upcoming_event_types =
@@ -173,11 +124,7 @@ let events _req =
   let recurring_event_types =
     extract_event_types recurring_events (fun event -> event.event_type)
   in
-  let recurring_event_locations =
-    Data.Event.all
-    |> List.map (fun (event : Data.Event.t) -> event.city)
-    |> List.sort_uniq String.compare
-  in
+  let recurring_event_locations = Data.Event.cities in
   let upcoming_event_locations =
     upcoming_events
     |> List.map (fun (event : Data.Event.t) -> event.city)
@@ -233,22 +180,29 @@ let events _req =
        ?recurring_event_type ?recurring_event_location ~upcoming_event_types
        ~recurring_event_types upcoming_event_locations recurring_event_locations)
 
-let paginate ~req ~n items =
+(* The canonical URL for page 1 omits [p]. We still accept [p=1]. *)
+let paginate ~req ~n items : (int * int * 'a list) option =
   let items_per_page = n in
-  let page =
-    Option.bind (Dream.query req "p") int_of_string_opt
-    |> Option.value ~default:1
-  in
+  let item_count = List.length items in
   let number_of_pages =
-    int_of_float
-      (Float.ceil
-         (float_of_int (List.length items) /. float_of_int items_per_page))
+    if item_count = 0 then 0 else 1 + ((item_count - 1) / items_per_page)
   in
-  let current_items =
+  let valid page = 1 <= page && page <= max 1 number_of_pages in
+  let page =
+    match Dream.queries req "p" with
+    | [] -> Some 1
+    | [ p ] -> (
+        (* Parsing alone would let "01" and "0x1" be other URLs for page 1. *)
+        match int_of_string_opt p with
+        | Some page when valid page && string_of_int page = p -> Some page
+        | _ -> None)
+    | _ -> None
+  in
+  let items_of_page page =
     let skip = items_per_page * (page - 1) in
     items |> List.drop skip |> List.take items_per_page
   in
-  (page, number_of_pages, current_items)
+  Option.map (fun page -> (page, number_of_pages, items_of_page page)) page
 
 let query_param ~name value =
   match value with None -> [] | Some v -> [ (name, v) ]
@@ -259,7 +213,7 @@ let learn_documents_search req =
     Data.Tutorial.search_documents (q |> Option.value ~default:"")
   in
   let total = List.length search_results in
-  let page_number, total_page_count, current_items =
+  let</>? page_number, total_page_count, current_items =
     paginate ~req ~n:50 search_results
   in
   let pagination_info =
@@ -283,7 +237,7 @@ let backstage req =
   let tags =
     Data.Backstage.all
     |> List.concat_map (fun (change : Data.Backstage.t) ->
-           tags_from_backstage_entry change)
+        tags_from_backstage_entry change)
     |> List.sort_uniq String.compare
   in
   let backstage_entries =
@@ -296,7 +250,7 @@ let backstage req =
           Data.Backstage.all
   in
 
-  let page_number, total_page_count, current_backstage_entries =
+  let</>? page_number, total_page_count, current_backstage_entries =
     paginate ~req ~n:50 backstage_entries
   in
   let pagination_info =
@@ -328,7 +282,7 @@ let changelog req =
   let tags =
     Data.Changelog.all
     |> List.concat_map (fun (change : Data.Changelog.t) ->
-           tags_from_change change)
+        tags_from_change change)
     |> List.sort_uniq String.compare
   in
   let changelog_entries =
@@ -341,7 +295,7 @@ let changelog req =
           Data.Changelog.all
   in
 
-  let page_number, total_page_count, current_changelog_entries =
+  let</>? page_number, total_page_count, current_changelog_entries =
     paginate ~req ~n:50 changelog_entries
   in
   let pagination_info =
@@ -369,25 +323,17 @@ let success_story req =
   Dream.html (Ocamlorg_frontend.success_story success_story)
 
 let industrial_users _req =
-  let sort_by_priority_desc lst =
-    List.sort
-      (fun (a : Data.Success_story.t) (b : Data.Success_story.t) ->
-        compare a.priority b.priority)
-      lst
-  in
-  let top_story = List.hd (sort_by_priority_desc Data.Success_story.all) in
+  let top_story = List.hd Data.Success_story.by_priority in
   let users = Data.Industrial_user.featured |> Ocamlorg.Import.List.take 6 in
-  let number_of_users = List.length Data.Industrial_user.all in
+  let number_of_users = Data.Industrial_user.count in
   let success_stories =
-    match sort_by_priority_desc Data.Success_story.all with
-    | [] -> []
-    | _ :: rest -> rest
+    match Data.Success_story.by_priority with [] -> [] | _ :: rest -> rest
   in
   let testimonials = Data.Testimonial.all in
   let jobs =
     match Data.Job.all with a :: b :: c :: d :: _ -> [ a; b; c; d ] | _ -> []
   in
-  let jobs_with_count = (jobs, List.length Data.Job.all) in
+  let jobs_with_count = (jobs, Data.Job.count) in
 
   Dream.html
     (Ocamlorg_frontend.industrial_users ~number_of_users ~users ~success_stories
@@ -403,7 +349,7 @@ let academic_users _req =
   let papers = Data.Paper.featured |> Ocamlorg.Import.List.take 3 in
   let books = Data.Book.all |> Ocamlorg.Import.List.take 2 in
   let testimonials = Data.Academic_testimonial.all in
-  let books_with_count = (books, List.length Data.Book.all) in
+  let books_with_count = (books, Data.Book.count) in
   let extract_courses_with_university
       (institutions : Data.Academic_institution.t list) =
     List.fold_left
@@ -434,8 +380,8 @@ let academic_institutions req =
   let resource_type = Dream.query req "resource_type" in
   let search_user pattern t =
     let open Data.Academic_institution in
-    let pattern = String.lowercase_ascii pattern in
-    let name_is_s { name; _ } = String.lowercase_ascii name = pattern in
+    let pattern = String.fold pattern in
+    let name_is_s { name; _ } = String.fold name = pattern in
     let name_contains_s { name; _ } = String.is_sub_ignore_case pattern name in
     let score user =
       if name_is_s user then -1
@@ -489,7 +435,7 @@ let academic_institutions req =
       users
   in
   let number_of_institutions = List.length filtered_institutions in
-  let page_number, total_page_count, institutions =
+  let</>? page_number, total_page_count, institutions =
     paginate ~req ~n:10 filtered_institutions
   in
   let pagination_info =
@@ -562,9 +508,7 @@ let books req =
 let releases req =
   let search_release pattern t =
     let open Data.Release in
-    let is_version { version; _ } =
-      String.(lowercase_ascii version = lowercase_ascii pattern)
-    in
+    let is_version { version; _ } = String.(fold version = fold pattern) in
     let version_contains_s { version; _ } =
       String.is_sub_ignore_case pattern version
     in
@@ -580,7 +524,7 @@ let releases req =
     t
     |> List.filter (fun p -> version_contains_s p)
     |> List.sort (fun release_1 release_2 ->
-           compare (score release_1) (score release_2))
+        compare (score release_1) (score release_2))
   in
   let search = Dream.query req "q" in
   let releases =
@@ -597,22 +541,12 @@ let release req =
 
 let conferences _req =
   let past_conferences = Data.Conference.all in
-  let current_date =
-    let open Unix in
-    let tm = localtime (Unix.gettimeofday ()) in
-    Format.asprintf "%04d-%02d-%02d" (tm.tm_year + 1900) (tm.tm_mon + 1)
-      tm.tm_mday
-  in
+  let current_date = today () in
   let upcoming_conferences =
     List.filter
       (fun (e : Data.Event.t) ->
         e.event_type = Data.Event.Conference
-        && (e.starts.yyyy_mm_dd >= current_date
-           || Option.is_some e.ends
-              && e.ends
-                 |> Option.map (fun (e : Data.Event.utc_datetime) ->
-                        e.yyyy_mm_dd)
-                 |> Option.get >= current_date))
+        && Data.Event.is_upcoming ~today:current_date e)
       Data.Event.all
     |> Ocamlorg.Import.List.take 6
   in
@@ -621,30 +555,218 @@ let conferences _req =
 
 let conference req =
   let slug = Dream.param req "id" in
-  let</>? conference =
-    List.find_opt
-      (fun (x : Data.Conference.t) -> x.slug = slug)
-      Data.Conference.all
-  in
+  let</>? conference = Data.Conference.get_by_slug slug in
   Dream.html (Ocamlorg_frontend.conference conference)
 
-let ocaml_planet req =
-  let category = Dream.query req "category" in
-  let matches_criteria (item : Data.Planet.entry) cat =
-    match cat with
-    | Some d when d = "All" -> true
-    | Some d when d = "Article" -> (
-        match item with BlogPost _ -> true | Video _ -> false)
-    | Some d when d = "Video" -> (
-        match item with BlogPost _ -> false | Video _ -> true)
-    | Some _ -> true
-    | None -> true
+(* The most facet values (source, author, year and keyword together) one Planet
+   URL may select. Every selection multiplies the number of distinct URLs, each
+   of which is a cache miss and a full render, so crawlers following the toggle
+   links never run out of pages; the cap bounds that. *)
+let planet_max_selections = 4
+
+type planet_filters = {
+  category : string option;  (** ["Article"] or ["Video"] *)
+  q : string option;  (** a non-blank search *)
+  sources : string list;
+  authors : string list;
+  years : string list;
+  keywords : string list;
+}
+
+(* The request's filters in a fixed shape: duplicates are dropped and values
+   sorted, so the links built from them are canonical (a set of filters gives
+   the same URL whatever order it was clicked in). *)
+let planet_filters req =
+  let category =
+    match Dream.query req "category" with
+    | Some (("Article" | "Video") as c) -> Some c
+    | _ -> None
   in
-  let filtered_entries =
-    Data.Planet.all |> List.filter (fun item -> matches_criteria item category)
+  let q =
+    match Dream.query req "q" with
+    | Some s when String.trim s <> "" -> Some s
+    | _ -> None
   in
-  let page_number, total_page_count, current_items =
-    paginate ~req ~n:10 filtered_entries
+  let selected name = Dream.queries req name |> List.sort_uniq String.compare in
+  {
+    category;
+    q;
+    sources = selected "source";
+    authors = selected "author";
+    years = selected "year";
+    keywords = selected "keyword";
+  }
+
+let planet_facet_params f =
+  List.map (fun v -> ("source", v)) f.sources
+  @ List.map (fun v -> ("author", v)) f.authors
+  @ List.map (fun v -> ("year", v)) f.years
+  @ List.map (fun v -> ("keyword", v)) f.keywords
+
+(* The canonical query, in the order the search form submits it: [q], then
+   [category], then the facets, so a submitted search has the same URL as the
+   links. *)
+let planet_params f =
+  Option.to_list (Option.map (fun q -> ("q", q)) f.q)
+  @ Option.to_list (Option.map (fun c -> ("category", c)) f.category)
+  @ planet_facet_params f
+
+let planet_url ps =
+  match ps with
+  | [] -> Url.ocaml_planet
+  | _ ->
+      Url.ocaml_planet ^ "?"
+      ^ String.concat "&"
+          (List.map (fun (k, v) -> k ^ "=" ^ Dream.to_percent_encoded v) ps)
+
+let ocaml_planet_page req f =
+  let {
+    category;
+    q;
+    sources = sel_sources;
+    authors = sel_authors;
+    years = sel_years;
+    keywords = sel_keywords;
+  } =
+    f
+  in
+  let eq a b =
+    String.equal (String.lowercase_ascii a) (String.lowercase_ascii b)
+  in
+  let has_query = Option.is_some q in
+  let q_param = match q with Some q -> [ ("q", q) ] | None -> [] in
+  let facet_params = planet_facet_params f in
+  let all_params = planet_params f in
+  let at_cap = List.length facet_params >= planet_max_selections in
+  let kind : Data.Planet.kind =
+    match category with
+    | Some "Article" -> `Article
+    | Some "Video" -> `Video
+    | _ -> `All
+  in
+  let matches_kind (item : Data.Planet.entry) =
+    match (kind, item) with
+    | `All, _ | `Article, BlogPost _ | `Video, Video _ -> true
+    | _ -> false
+  in
+  (* [type_filtered] = query + type applied; it is the basis for facet counts,
+     so each facet shows what is still reachable given the search and type. With
+     a query, rank by relevance (ranking preserves order through the filters);
+     otherwise keep the packed chronological order, and use the facet counts
+     computed once per type. *)
+  let type_filtered, facet_counts =
+    if has_query then
+      let l = List.filter matches_kind (Data.Planet.search (Option.get q)) in
+      (l, Data.Planet.facets l)
+    else (Data.Planet.of_kind kind, Data.Planet.facets_of_kind kind)
+  in
+  let one sel v = sel = [] || List.exists (eq v) sel in
+  let any sel vs =
+    sel = [] || List.exists (fun v -> List.exists (eq v) sel) vs
+  in
+  let filtered =
+    if
+      sel_sources = [] && sel_years = [] && sel_authors = []
+      && sel_keywords = []
+    then type_filtered
+    else
+      List.filter
+        (fun e ->
+          one sel_sources (Data.Planet.entry_source e)
+          && one sel_years (Data.Planet.entry_year e)
+          && any sel_authors (Data.Planet.entry_authors e)
+          && any sel_keywords (Data.Planet.entry_keywords e))
+        type_filtered
+  in
+  let top n l = List.filteri (fun i _ -> i < n) l in
+  (* Params in canonical form drive both the toggle links and pagination. *)
+  (* Canonical URL with [(name,value)] toggled in/out of the current query. *)
+  let toggle name value =
+    let flip l =
+      if List.exists (eq value) l then List.filter (fun v -> not (eq v value)) l
+      else List.sort_uniq String.compare (value :: l)
+    in
+    let f =
+      match name with
+      | "q" -> { f with q = None }
+      | "source" -> { f with sources = flip f.sources }
+      | "author" -> { f with authors = flip f.authors }
+      | "year" -> { f with years = flip f.years }
+      | _ -> { f with keywords = flip f.keywords }
+    in
+    planet_url (planet_params f)
+  in
+  let selected_of = function
+    | "source" -> sel_sources
+    | "author" -> sel_authors
+    | "year" -> sel_years
+    | _ -> sel_keywords
+  in
+  (* (value, count, toggle-href, selected?), with selected values always kept.
+     Once the cap is reached, unselected values have no link. *)
+  let options name counts =
+    let selected = selected_of name in
+    let counts =
+      counts
+      @ List.filter_map
+          (fun sv ->
+            if List.exists (fun (v, _) -> eq v sv) counts then None
+            else Some (sv, 0))
+          selected
+    in
+    List.map
+      (fun (v, c) ->
+        let is_selected = List.exists (eq v) selected in
+        let href =
+          if is_selected || not at_cap then Some (toggle name v) else None
+        in
+        (v, c, href, is_selected))
+      counts
+  in
+  let facets =
+    [
+      ("Source", options "source" (top 15 facet_counts.sources));
+      ("Keyword", options "keyword" (top 20 facet_counts.keywords));
+      ("Year", options "year" facet_counts.years);
+      ("Author", options "author" (top 15 facet_counts.authors));
+    ]
+  in
+  (* Active filters as (label, value, remove-href) for the summary bar; each
+     remove-href toggles that one param off. *)
+  let label_of = function
+    | "q" -> "Search"
+    | "category" -> "Type"
+    | "source" -> "Source"
+    | "author" -> "Author"
+    | "year" -> "Year"
+    | "keyword" -> "Keyword"
+    | s -> s
+  in
+  (* Type is shown by its own segmented control, so keep it out of the
+     active-filters bar; the search query and the multi-select facets stay. *)
+  let active_filters =
+    List.map
+      (fun (name, value) -> (label_of name, value, toggle name value))
+      (q_param @ facet_params)
+  in
+  (* Type is single-select: each option sets [category] (replacing any current
+     one), preserving the query and facets; "All" clears it. *)
+  let set_category value =
+    planet_url
+      (planet_params
+         { f with category = (if value = "All" then None else Some value) })
+  in
+  let type_options =
+    List.map
+      (fun v ->
+        let selected =
+          match category with Some c -> c = v | None -> v = "All"
+        in
+        (v, set_category v, selected))
+      [ "All"; "Article"; "Video" ]
+  in
+  let</>? page_number, total_page_count, current_items =
+    paginate ~req ~n:10 filtered
   in
   let pagination_info =
     Ocamlorg_frontend.Pagination.
@@ -652,15 +774,32 @@ let ocaml_planet req =
         total_page_count;
         page_number;
         base_url = Url.ocaml_planet;
-        queries = query_param ~name:"category" category;
+        queries = all_params;
       }
   in
-
   Dream.html
-    (Ocamlorg_frontend.ocaml_planet ~pagination_info ?category current_items)
+    (Ocamlorg_frontend.ocaml_planet ~pagination_info ?category
+       ~search:(Option.value ~default:"" q)
+       ~noindex:(all_params <> []) ~type_options ~facets ~active_filters
+       ~hidden_params:facet_params current_items)
+
+let ocaml_planet req =
+  (* Count the raw params, so a request with many values is refused before any
+     work is done on them. *)
+  let selections =
+    List.length
+      (List.filter
+         (fun (k, _) -> List.mem k [ "source"; "author"; "year"; "keyword" ])
+         (Dream.all_queries req))
+  in
+  if selections > planet_max_selections then
+    Dream.html ~code:400
+      (Ocamlorg_frontend.ocaml_planet_too_many_filters
+         ~max_filters:planet_max_selections ())
+  else ocaml_planet_page req (planet_filters req)
 
 let news req =
-  let page_number, total_page_count, current_items =
+  let</>? page_number, total_page_count, current_items =
     paginate ~req ~n:10 Data.News.all
   in
   let pagination_info =
@@ -687,7 +826,7 @@ let jobs req =
   let locations =
     Data.Job.all
     |> List.concat_map (fun (job : Data.Job.t) ->
-           List.filter (( <> ) "Remote") job.locations)
+        List.filter (( <> ) "Remote") job.locations)
     |> List.sort_uniq String.compare
   in
 
@@ -725,9 +864,7 @@ let governance_team req =
 let papers req =
   let search_paper pattern t =
     let open Data.Paper in
-    let title_is_s { title; _ } =
-      String.(lowercase_ascii title = lowercase_ascii pattern)
-    in
+    let title_is_s { title; _ } = String.(fold title = fold pattern) in
     let title_contains_s { title; _ } =
       String.is_sub_ignore_case pattern title
     in
@@ -747,7 +884,7 @@ let papers req =
     t
     |> List.filter (fun p -> title_contains_s p)
     |> List.sort (fun paper_1 paper_2 ->
-           compare (score paper_1) (score paper_2))
+        compare (score paper_1) (score paper_2))
   in
   let search = Dream.query req "q" in
   let papers =
@@ -763,53 +900,59 @@ let resources _req =
 
 let tools req = Dream.redirect req ~code:307 Url.platform
 
+let visible_tool_pages () =
+  List.filter Config.tool_page_visible Data.Tool_page.all
+
+let find_visible_tool_page slug =
+  match Data.Tool_page.get_by_slug slug with
+  | Some p when Config.tool_page_visible p -> Some p
+  | _ -> None
+
 let tools_platform _req =
   let tools = Data.Tool.all in
-  Dream.html (Ocamlorg_frontend.tools_platform ~pages:Data.Tool_page.all tools)
-
-let tool_page commit_hash req =
-  let slug = Dream.param req "id" in
-  let</>? page = Data.Tool_page.get_by_slug slug in
-  let pages = Data.Tool_page.all in
   Dream.html
-    (Ocamlorg_frontend.tool_page commit_hash ~pages
-       ~canonical:(Url.tool_page page.slug) page)
+    (Ocamlorg_frontend.tools_platform ~pages:(visible_tool_pages ()) tools)
 
-let tutorial commit_hash req =
+let tool_page req =
+  let slug = Dream.param req "id" in
+  let</>? page = find_visible_tool_page slug in
+  let pages = visible_tool_pages () in
+  Dream.html
+    (Ocamlorg_frontend.tool_page ~pages ~canonical:(Url.tool_page page.slug)
+       page)
+
+let tutorial req =
   let slug = Dream.param req "id" in
   let</>? tutorial = Data.Tutorial.get_by_slug slug in
-  let all_tutorials = Data.Tutorial.all in
-
-  let tutorials =
-    all_tutorials
-    |> List.filter (fun (t : Data.Tutorial.t) -> t.section = tutorial.section)
-  in
-  let all_exercises = Data.Exercise.all in
-  let related_exercises =
-    List.filter
-      (fun (e : Data.Exercise.t) -> List.mem slug e.tutorials)
-      all_exercises
-  in
-
-  let is_in_recommended_next (tested : Data.Tutorial.t) =
-    List.exists (fun r -> r = tested.slug) tutorial.recommended_next_tutorials
-  in
-
-  let recommended_next_tutorials =
-    all_tutorials |> List.filter is_in_recommended_next
-  in
-
-  let is_prerequisite (tested : Data.Tutorial.t) =
-    List.exists (fun r -> r = tested.slug) tutorial.prerequisite_tutorials
-  in
-
-  let prerequisite_tutorials = all_tutorials |> List.filter is_prerequisite in
+  let tutorials = Data.Tutorial.by_section tutorial.section in
+  let related_exercises = Data.Exercise.for_tutorial slug in
+  let recommended_next_tutorials = Data.Tutorial.recommended_next tutorial in
+  let prerequisite_tutorials = Data.Tutorial.prerequisites tutorial in
 
   Dream.html
-    (Ocamlorg_frontend.tutorial commit_hash ~tutorials
+    (Ocamlorg_frontend.tutorial ~tutorials
        ~canonical:(Url.tutorial tutorial.slug)
        ~related_exercises ~recommended_next_tutorials ~prerequisite_tutorials
        tutorial)
+
+let tutorial_authors req =
+  let slug = Dream.param req "id" in
+  let</>? tutorial = Data.Tutorial.get_by_slug slug in
+  let</>? attribution = Data.Attribution.get_by_fpath tutorial.fpath in
+  Dream.html
+    (Ocamlorg_frontend.authors ~title:tutorial.title
+       ~canonical:(Url.tutorial_authors tutorial.slug)
+       ~back_url:(Url.tutorial tutorial.slug)
+       attribution)
+
+let tool_page_authors req =
+  let slug = Dream.param req "id" in
+  let</>? page = find_visible_tool_page slug in
+  let</>? attribution = Data.Attribution.get_by_fpath page.fpath in
+  Dream.html
+    (Ocamlorg_frontend.authors ~title:page.title
+       ~canonical:(Url.tool_page_authors page.slug)
+       ~back_url:(Url.tool_page page.slug) attribution)
 
 let exercises req =
   let all_exercises = Data.Exercise.all in
@@ -836,11 +979,7 @@ let cookbook _req =
 
 let cookbook_task req =
   let task_slug = Dream.param req "task_slug" in
-  let</>? task =
-    List.find_opt
-      (fun (t : Data.Cookbook.task) -> t.slug = task_slug)
-      Data.Cookbook.tasks
-  in
+  let</>? task = Data.Cookbook.get_task_by_slug task_slug in
   let recipe_list = Data.Cookbook.get_by_task ~task_slug in
   Dream.html (Ocamlorg_frontend.cookbook_task task recipe_list)
 
@@ -849,9 +988,8 @@ let cookbook_recipe req =
   let slug = Dream.param req "slug" in
   let</>? recipe = Data.Cookbook.get_by_slug ~task_slug slug in
   let other_recipes_for_this_task =
-    Data.Cookbook.all
-    |> List.filter (fun (c : Data.Cookbook.t) ->
-           c.task.slug = recipe.task.slug && c.slug <> recipe.slug)
+    Data.Cookbook.get_by_task ~task_slug:recipe.task.slug
+    |> List.filter (fun (c : Data.Cookbook.t) -> c.slug <> recipe.slug)
   in
   Dream.html
     (Ocamlorg_frontend.cookbook_recipe recipe other_recipes_for_this_task)
@@ -861,12 +999,14 @@ let outreachy _req = Dream.html (Ocamlorg_frontend.outreachy Data.Outreachy.all)
 type package_kind = Package | Universe
 
 module Package_helper = struct
-  let package_info_to_frontend_package ~name ~version ?(on_latest_url = false)
-      ?documentation_status ~latest_version ~versions info =
+  let package_to_frontend_package ?(on_latest_url = false) ?documentation_status
+      ~latest_version ~versions package =
+    let name = Ocamlorg_package.name package
+    and version = Ocamlorg_package.version package in
     let rev_deps =
       List.map
         (fun (name, _, _versions) -> Ocamlorg_package.Name.to_string name)
-        info.Ocamlorg_package.Info.rev_deps
+        (Ocamlorg_package.rev_deps package)
     in
     let owner name =
       Option.value
@@ -883,23 +1023,23 @@ module Package_helper = struct
         latest_version =
           Option.value ~default:"???"
             (Option.map Ocamlorg_package.Version.to_string latest_version);
-        synopsis = info.Ocamlorg_package.Info.synopsis;
+        synopsis = Ocamlorg_package.synopsis package;
         description =
-          info.Ocamlorg_package.Info.description
+          Ocamlorg_package.description package
           |> Cmarkit.Doc.of_string ~strict:true
           |> Cmarkit_html.of_doc ~safe:true;
-        tags = info.tags;
+        tags = Ocamlorg_package.tags package;
         rev_deps;
-        authors = List.map owner info.authors;
-        maintainers = List.map owner info.maintainers;
-        license = info.license;
-        opam_repository_date = info.publication;
-        homepages = info.Ocamlorg_package.Info.homepage;
+        authors = List.map owner (Ocamlorg_package.authors package);
+        maintainers = List.map owner (Ocamlorg_package.maintainers package);
+        license = Ocamlorg_package.license package;
+        opam_repository_date = Ocamlorg_package.publication package;
+        homepages = Ocamlorg_package.homepage package;
         source =
           Option.map
             (fun url ->
               (url.Ocamlorg_package.Info.uri, url.Ocamlorg_package.Info.checksum))
-            info.Ocamlorg_package.Info.url;
+            (Ocamlorg_package.url package);
         documentation_status =
           Option.value ~default:Unknown documentation_status;
         documentation_status_url =
@@ -912,20 +1052,20 @@ module Package_helper = struct
   let versions state name =
     Ocamlorg_package.get_versions state name
     |> List.map (fun (v : Ocamlorg_package.version_summary) ->
-           let statuses =
-             List.map
-               (function
-                 | Ocamlorg_package.Avoided -> Ocamlorg_frontend.Package.Avoided
-                 | Ocamlorg_package.Deprecated ->
-                     Ocamlorg_frontend.Package.Deprecated)
-               v.statuses
-           in
-           Ocamlorg_frontend.Package.
-             {
-               version = Ocamlorg_package.Version.to_string v.version;
-               opam_repository_date = v.opam_repository_date;
-               statuses;
-             })
+        let statuses =
+          List.map
+            (function
+              | Ocamlorg_package.Avoided -> Ocamlorg_frontend.Package.Avoided
+              | Ocamlorg_package.Deprecated ->
+                  Ocamlorg_frontend.Package.Deprecated)
+            v.statuses
+        in
+        Ocamlorg_frontend.Package.
+          {
+            version = Ocamlorg_package.Version.to_string v.version;
+            opam_repository_date = v.opam_repository_date;
+            statuses;
+          })
 
   let search_index_digest ~kind state name =
     let open Lwt.Syntax in
@@ -936,17 +1076,15 @@ module Package_helper = struct
 
   let frontend_package ?on_latest_url ?documentation_status state
       (package : Ocamlorg_package.t) : Ocamlorg_frontend.Package.package =
-    let name = Ocamlorg_package.name package
-    and version = Ocamlorg_package.version package
-    and info = Ocamlorg_package.info package in
+    let name = Ocamlorg_package.name package in
     let versions = versions state name in
     let latest_version =
       Option.map
         (fun (p : Ocamlorg_package.t) -> Ocamlorg_package.version p)
         (Ocamlorg_package.get_latest state name)
     in
-    package_info_to_frontend_package ~name ~version ?on_latest_url
-      ?documentation_status ~latest_version ~versions info
+    package_to_frontend_package ?on_latest_url ?documentation_status
+      ~latest_version ~versions package
 
   let of_name_version t name version =
     let package =
@@ -959,8 +1097,7 @@ module Package_helper = struct
     in
     package
     |> Option.map (fun package ->
-           ( package,
-             frontend_package t package ~on_latest_url:(version = "latest") ))
+        (package, frontend_package t package ~on_latest_url:(version = "latest")))
 
   let package_sidebar_data ~kind t package =
     let open Lwt.Syntax in
@@ -980,6 +1117,14 @@ module Package_helper = struct
       | Some { failed = true; _ } -> Failure
       | None -> Unknown
     in
+    let health =
+      Package_health.for_page ~now:(Unix.gettimeofday ())
+        ~name:(Ocamlorg_package.Name.to_string (Ocamlorg_package.name package))
+        ~version:
+          (Ocamlorg_package.Version.to_string
+             (Ocamlorg_package.version package))
+        ~published:(Ocamlorg_package.publication package)
+    in
     Lwt.return
       Ocamlorg_frontend.Package_overview.
         {
@@ -987,6 +1132,7 @@ module Package_helper = struct
           readme_filename;
           changes_filename;
           license_filename;
+          health;
         }
 
   let frontend_toc (xs : Ocamlorg_package.Documentation.toc list) :
@@ -1001,30 +1147,23 @@ module Package_helper = struct
 end
 
 let is_ocaml_yet t id req =
-  let</>? meta =
-    List.find_opt
-      (fun (x : Data.Is_ocaml_yet.t) -> x.id = id)
-      Data.Is_ocaml_yet.all
-  in
-  let tutorials =
-    Data.Tutorial.all
-    |> List.filter (fun (t : Data.Tutorial.t) -> t.section = Guides)
-  in
+  let</>? meta = Data.Is_ocaml_yet.get_by_id id in
+  let tutorials = Data.Tutorial.by_section Guides in
   let packages =
     meta.categories
     |> List.concat_map (fun (category : Data.Is_ocaml_yet.category) ->
-           category.packages)
+        category.packages)
     |> List.filter_map (fun (p : Data.Is_ocaml_yet.package) ->
-           let name = Ocamlorg_package.Name.of_string p.name in
-           (* FIXME: Failure *)
-           match Ocamlorg_package.get_latest t name with
-           | Some x -> Some x
-           | None ->
-               if p.extern = None then
-                 Dream.error (fun log ->
-                     log ~request:req "Package not found: %s"
-                       (Ocamlorg_package.Name.to_string name));
-               None)
+        let name = Ocamlorg_package.Name.of_string p.name in
+        (* FIXME: Failure *)
+        match Ocamlorg_package.get_latest t name with
+        | Some x -> Some x
+        | None ->
+            if p.extern = None then
+              Dream.error (fun log ->
+                  log ~request:req "Package not found: %s"
+                    (Ocamlorg_package.Name.to_string name));
+            None)
     |> List.map (Package_helper.frontend_package t)
     |> List.map (fun pkg -> (pkg.Ocamlorg_frontend.Package.name, pkg))
     |> List.to_seq |> Hashtbl.of_seq
@@ -1032,39 +1171,30 @@ let is_ocaml_yet t id req =
   Dream.html (Ocamlorg_frontend.is_ocaml_yet ~tutorials ~packages meta)
 
 let packages state _req =
-  let package { Ocamlorg_package.Statistics.name; version; info } =
-    let versions = Package_helper.versions state name in
-    let latest_version =
-      Option.map
-        (fun (p : Ocamlorg_package.t) -> Ocamlorg_package.version p)
-        (Ocamlorg_package.get_latest state name)
-    in
-    Package_helper.package_info_to_frontend_package ~name ~version
-      ~latest_version ~versions info
-  in
+  let package = Package_helper.frontend_package state in
   let package_pair (pkg, snd) = (package pkg, snd) in
   let stats =
     Ocamlorg_package.stats state
     |> Option.map (fun (t : Ocamlorg_package.Statistics.t) ->
-           Ocamlorg_frontend.Package.
-             {
-               nb_packages = t.nb_packages;
-               nb_update_week = t.nb_update_week;
-               nb_packages_month = t.nb_packages_month;
-               newest_packages = List.map package_pair t.newest_packages;
-               recently_updated = List.map package t.recently_updated;
-               most_revdeps = List.map package_pair t.most_revdeps;
-             })
+        Ocamlorg_frontend.Package.
+          {
+            nb_packages = t.nb_packages;
+            nb_update_week = t.nb_update_week;
+            nb_packages_month = t.nb_packages_month;
+            newest_packages = List.map package_pair t.newest_packages;
+            recently_updated = List.map package t.recently_updated;
+            most_revdeps = List.map package_pair t.most_revdeps;
+          })
   in
   Dream.html (Ocamlorg_frontend.packages stats)
 
 let is_author_match name pattern =
   let match_opt = function
-    | Some s -> String.contains_s s pattern
+    | Some s -> String.contains_s (String.fold s) pattern
     | None -> false
   in
   match Data.Opam_user.find_by_name name with
-  | None -> String.contains_s name pattern
+  | None -> String.contains_s (String.fold name) pattern
   | Some { name; email; github_username; _ } ->
       match_opt (Some name) || match_opt email || match_opt github_username
 
@@ -1100,12 +1230,9 @@ let packages_search t req =
   in
   let total = List.length packages in
 
-  let search =
-    Dream.from_percent_encoded
-      (match Dream.query req "q" with Some search -> search | None -> "")
-  in
+  let search = Option.value ~default:"" (Dream.query req "q") in
 
-  let page_number, total_page_count, current_items =
+  let</>? page_number, total_page_count, current_items =
     paginate ~req ~n:50 packages
   in
   let pagination_info =
@@ -1137,8 +1264,6 @@ let packages_autocomplete_fragment t req =
         packages |> List.take 5 |> prepare_search_result_packages t
       in
 
-      let search = Dream.from_percent_encoded search in
-
       Dream.html
         (Ocamlorg_frontend.packages_autocomplete_fragment ~search
            ~total:(List.length packages) top_5)
@@ -1164,28 +1289,29 @@ let package_overview t kind req =
     Package_helper.search_index_digest ~kind t package
   in
 
-  let package_info = Ocamlorg_package.info package in
   let rev_dependencies =
-    package_info.Ocamlorg_package.Info.rev_deps
+    Ocamlorg_package.rev_deps package
     |> List.map (fun (name, x, version) ->
-           Ocamlorg_frontend.Package_overview.
-             {
-               name = Ocamlorg_package.Name.to_string name;
-               cstr = x;
-               version = Some (Ocamlorg_package.Version.to_string version);
-             })
+        Ocamlorg_frontend.Package_overview.
+          {
+            name = Ocamlorg_package.Name.to_string name;
+            cstr = x;
+            version = Some (Ocamlorg_package.Version.to_string version);
+          })
   in
-  let dependencies :
+  let of_formula :
+      (Ocamlorg_package.Name.t * string option) list ->
       Ocamlorg_frontend.Package_overview.dependency_or_conflict list =
-    package_info.Ocamlorg_package.Info.dependencies
-    |> List.map (fun (name, x) ->
-           Ocamlorg_frontend.Package_overview.
-             {
-               name = Ocamlorg_package.Name.to_string name;
-               cstr = x;
-               version = None;
-             })
+    List.map (fun (name, x) ->
+        Ocamlorg_frontend.Package_overview.
+          {
+            name = Ocamlorg_package.Name.to_string name;
+            cstr = x;
+            version = None;
+          })
   in
+  let dependencies = of_formula (Ocamlorg_package.dependencies package) in
+  let optional_dependencies = of_formula (Ocamlorg_package.depopts package) in
   let dev_dependencies, dependencies =
     dependencies
     |> List.partition
@@ -1194,16 +1320,7 @@ let package_overview t kind req =
            let s = Option.value ~default:"" item.cstr in
            String.contains_s s "with-" || String.contains_s s "dev")
   in
-  let conflicts =
-    package_info.Ocamlorg_package.Info.conflicts
-    |> List.map (fun (name, x) ->
-           Ocamlorg_frontend.Package_overview.
-             {
-               name = Ocamlorg_package.Name.to_string name;
-               cstr = x;
-               version = None;
-             })
-  in
+  let conflicts = of_formula (Ocamlorg_package.conflicts package) in
   let title_with_number title number =
     title ^ if number > 0 then " (" ^ string_of_int number ^ ")" else ""
   in
@@ -1221,6 +1338,14 @@ let package_overview t kind req =
           title_with_number "Dev Dependencies" (List.length dev_dependencies);
         slug = "development-dependencies";
         items = dev_dependencies;
+        collapsible = false;
+      };
+      {
+        title =
+          title_with_number "Optional Dependencies"
+            (List.length optional_dependencies);
+        slug = "optional-dependencies";
+        items = optional_dependencies;
         collapsible = false;
       };
       {
@@ -1272,6 +1397,14 @@ let package_overview t kind req =
                  href = "#" ^ section.slug;
                  children = [];
                }))
+    @ [
+        Ocamlorg_frontend.Toc.
+          {
+            title = "Build status";
+            href = "#" ^ Ocamlorg_frontend.Build_status.slug;
+            children = [];
+          };
+      ]
   in
   Dream.html
     (Ocamlorg_frontend.package_overview ~sidebar_data ~readme
@@ -1340,10 +1473,10 @@ let package_documentation t kind req =
   in
   match docs with
   | None ->
-      let response_404_page =
-        Dream.html ~code:404
-          (Ocamlorg_frontend.package_documentation_not_found ~page:path
-             ~search_index_digest:None
+      let not_found_page ?unavailable code =
+        Dream.html ~code
+          (Ocamlorg_frontend.package_documentation_not_found ?unavailable
+             ~page:path ~search_index_digest:None
              ~path:(Ocamlorg_frontend.Package_breadcrumbs.Documentation [])
              frontend_package)
       in
@@ -1352,21 +1485,23 @@ let package_documentation t kind req =
           Ocamlorg_package.latest_documented_version t name
         in
         match latest_documented_version with
-        | None -> response_404_page
-        | Some version ->
+        | Ok None -> not_found_page 404
+        | Error () ->
+            (* docs-ci failed to answer: not a 404, which crawlers take as
+               "gone", but a 503, "try again later". *)
+            not_found_page ~unavailable:true 503
+        | Ok (Some version) ->
             Dream.redirect req ~code:302
               (Url.Package.documentation ?hash
                  ~version:(Ocamlorg_package.Version.to_string version)
                  ~page:path
                  (Ocamlorg_package.Name.to_string name))
-      else response_404_page
+      else not_found_page 404
   | Some doc ->
-      let* sidebar = Ocamlorg_package.Documentation.sidebar ~kind package in
       let* search_index_digest =
         Package_helper.search_index_digest ~kind t package
       in
       let local_toc = Package_helper.frontend_toc doc.toc in
-      let (global_toc : Ocamlorg_frontend.Navmap.toc list) = sidebar in
       let (breadcrumb_path : Ocamlorg_frontend.Package_breadcrumbs.path) =
         let breadcrumbs = doc.breadcrumbs in
         let doc_breadcrumb_to_library_path_item
@@ -1390,9 +1525,84 @@ let package_documentation t kind req =
           (List.map doc_breadcrumb_to_library_path_item breadcrumbs)
       in
       Dream.html
-        (Ocamlorg_frontend.package_documentation ~page:(Some path)
-           ~search_index_digest ~path:breadcrumb_path ~local_toc ~global_toc
+        (Ocamlorg_frontend.package_documentation ?hash ~page:(Some path)
+           ~search_index_digest ~path:breadcrumb_path ~local_toc
            ~content:doc.content frontend_package)
+
+(* The documentation sidebar (the package's module tree) as a standalone HTML
+   fragment, loaded by each documentation page with htmx. It is the same for
+   every page of a package version and is often megabytes of HTML, so it is
+   served with a cache lifetime and Varnish answers all but the first request
+   for it; see [Ocamlorg_frontend.Navmap.render_tree]. *)
+let package_documentation_sidebar t kind req =
+  let</>? name =
+    Ocamlorg_package.Name.of_string_opt @@ Dream.param req "name"
+  in
+  let version_from_url = Dream.param req "version" in
+  let</>? package, frontend_package =
+    Package_helper.of_name_version t name version_from_url
+  in
+  let open Lwt.Syntax in
+  let kind =
+    match kind with
+    | Package -> `Package
+    | Universe -> `Universe (Dream.param req "hash")
+  in
+  let hash = match kind with `Package -> None | `Universe u -> Some u in
+  let* sidebar = Ocamlorg_package.Documentation.sidebar ~kind package in
+  (* An empty tree is also what a failed fetch from docs-ci produces, so do not
+     let caches hold on to it for long. *)
+  let max_age = if sidebar = [] then 60 else 600 in
+  (* Content tag for the fragment, computed from the (small, already-cached)
+     sidebar *data* rather than the rendered HTML — so a revalidation after
+     [max_age] can be answered with 304, skipping the ~1 MB tree render. The
+     digest changes when the tree changes (a docs rebuild); [render_version]
+     busts it when the navmap template itself changes. (dill serves its own ETag
+     for sidebar.json — verified — so a later change could key off that instead
+     of this local digest.) *)
+  let render_version = "1" in
+  let etag =
+    Printf.sprintf "\"nav%s-%s\"" render_version
+      (Digest.to_hex (Digest.string (Marshal.to_string sidebar [])))
+  in
+  (* stale-while-revalidate: Varnish/browsers serve the slightly-stale tree
+     instantly while refreshing in the background, so expiry never blocks a
+     request and a docs rebuild still propagates within the day. *)
+  let cache_control =
+    Printf.sprintf "public, max-age=%d, stale-while-revalidate=86400" max_age
+  in
+  (* If-None-Match uses the weak comparison (RFC 7232, 3.2): Varnish re-tags the
+     object as weak (W/"...") when it gzips it, and sends that form back when it
+     revalidates, so an exact match would re-render on every expiry. *)
+  let etag_matches inm =
+    inm = "*"
+    || String.split_on_char ',' inm
+       |> List.exists (fun tag ->
+           let tag = String.trim tag in
+           let tag =
+             if String.starts_with ~prefix:"W/" tag then
+               String.sub tag 2 (String.length tag - 2)
+             else tag
+           in
+           tag = etag)
+  in
+  match Dream.header req "If-None-Match" with
+  | Some inm when etag_matches inm ->
+      Lwt.return
+        (Dream.response ~code:304
+           ~headers:[ ("Cache-Control", cache_control); ("ETag", etag) ]
+           "")
+  | _ ->
+      Lwt.return
+        (Dream.response
+           ~headers:
+             [
+               ("Content-Type", "text/html; charset=utf-8");
+               ("Cache-Control", cache_control);
+               ("ETag", etag);
+             ]
+           (Ocamlorg_frontend.Navmap.render_tree ~package:frontend_package ?hash
+              sidebar))
 
 let package_file t kind req =
   let</>? name =
@@ -1458,9 +1668,32 @@ let sitemap _request =
 
 let logos _req = Dream.html (Ocamlorg_frontend.logos ())
 
-let v2_asset req =
-  let</>? path =
-    try Some (Config.v2_path ^ Dream.target req) with _ -> None
+(* Whether a component of [path], below [root], is a symbolic link. Components
+   that cannot be read are left to the caller. *)
+let has_symlink root path =
+  let rec go dir = function
+    | [] -> false
+    | "" :: rest -> go dir rest
+    | name :: rest -> (
+        let dir = Filename.concat dir name in
+        match Unix.lstat dir with
+        | { Unix.st_kind = S_LNK; _ } -> true
+        | _ -> go dir rest
+        | exception Unix.Unix_error _ -> false)
   in
-  let</>? () = if Sys.file_exists path then Some () else None in
-  Filename.(Dream.from_filesystem (dirname path) (basename path) req)
+  go root (String.split_on_char '/' path)
+
+(* A [Dream.static] loader. [path] comes from Dream's routing: the decoded
+   wildcard components, without the query string. Files that cannot be read
+   (missing, directories) and paths through a symbolic link below [local_root]
+   get the 404 page. Paths that [Dream.static] rejects before calling the loader
+   get its own empty 404. *)
+let v2_asset local_root path req =
+  let open Lwt.Syntax in
+  let not_found () = Dream.html ~code:404 (Ocamlorg_frontend.not_found ()) in
+  if has_symlink local_root path then not_found ()
+  else
+    let* response = Dream.from_filesystem local_root path req in
+    match Dream.status response with
+    | `Not_Found -> not_found ()
+    | _ -> Lwt.return response

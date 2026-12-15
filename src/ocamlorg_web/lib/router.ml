@@ -5,7 +5,7 @@ let asset_loader =
     ~read:(fun _root path -> Ocamlorg_static.Asset.read path |> Lwt.return)
     ~digest:(fun _root path ->
       Option.map Dream.to_base64url (Ocamlorg_static.Asset.digest path))
-    ~not_cached:[ "robots.txt"; "/robots.txt" ]
+    ~not_cached:[ "robots.txt"; "/robots.txt"; "llms.txt"; "/llms.txt" ]
 
 let media_loader =
   Static.loader
@@ -70,11 +70,13 @@ let page_routes t =
       Dream.get Url.exercises Handler.exercises;
       Dream.get Url.tools Handler.tools;
       Dream.get Url.platform Handler.tools_platform;
-      Dream.get (Url.tool_page ":id") (Handler.tool_page Commit.hash);
+      Dream.get (Url.tool_page_authors ":id") Handler.tool_page_authors;
+      Dream.get (Url.tool_page ":id") Handler.tool_page;
       Dream.get (Url.tutorial "is-ocaml-web-yet") (Handler.is_ocaml_yet t "web");
       Dream.get (Url.tutorial "is-ocaml-gui-yet") (Handler.is_ocaml_yet t "gui");
       Dream.get Url.tutorial_search Handler.learn_documents_search;
-      Dream.get (Url.tutorial ":id") (Handler.tutorial Commit.hash);
+      Dream.get (Url.tutorial_authors ":id") Handler.tutorial_authors;
+      Dream.get (Url.tutorial ":id") Handler.tutorial;
       Dream.get Url.playground Handler.playground;
       Dream.get Url.logos Handler.logos;
       Dream.get Url.ocaml_workshop_2026 Handler.ocaml_workshop_2026;
@@ -113,6 +115,13 @@ let package_route t =
            ~version:":version")
         ((Handler.package_documentation t) Handler.Universe);
       Dream.get
+        (Url.Package.documentation_sidebar ":name" ~version:":version")
+        ((Handler.package_documentation_sidebar t) Handler.Package);
+      Dream.get
+        (Url.Package.documentation_sidebar ~hash:":hash" ":name"
+           ~version:":version")
+        ((Handler.package_documentation_sidebar t) Handler.Universe);
+      Dream.get
         (Url.Package.search_index ":name" ~version:":version" ~digest:":digest")
         ((Handler.package_search_index t) Handler.Package);
       Dream.get
@@ -138,9 +147,17 @@ let graphql_route t =
     ]
 
 (* MCP server (issue #3775), gated by OCAMLORG_MCP_ENABLED. Not compressed: the
-   POST responses are small JSON-RPC and the GET is an SSE stream. *)
-let mcp_route =
-  Dream.scope "" [] (if Config.mcp_enabled then Ocamlorg_mcp.routes () else [])
+   POST responses are small JSON-RPC and the GET returns 405 (no server-push
+   yet). *)
+let mcp_route t =
+  Dream.scope "" []
+    (if Config.mcp_enabled then
+       Ocamlorg_mcp.routes ~tools:(Mcp_registry.tools t)
+         ~trust_xff:Config.mcp_trust_xff ~rate_limit:Config.mcp_rate_limit
+         ~rate_window:Config.mcp_rate_window ~cache_max:Config.mcp_cache_max
+         ~cache_max_bytes:Config.mcp_cache_max_bytes
+         ~cache_ttl:Config.mcp_cache_ttl ~max_body:Config.mcp_max_body ()
+     else [])
 
 let ( let+ ) x f = Lwt.map f x
 
@@ -157,6 +174,12 @@ let middleware_text_utf8 handler request =
   Dream.add_header response "Content-Type" (content_type ^ "; charset=utf-8");
   response
 
+(* [root] is the v2 directory; the route serves [root/conferences/ocaml/]. *)
+let v2_assets_route ~root =
+  let prefix = "/conferences/ocaml" in
+  Dream.get (prefix ^ "/**")
+    (Dream.static ~loader:Handler.v2_asset (root ^ prefix))
+
 let router t =
   Dream.router
     [
@@ -168,11 +191,11 @@ let router t =
                 content
           | None -> Dream.respond ~status:`Not_Found "Not found");
       Redirection.t;
-      Dream.get "/conferences/ocaml/**" Handler.v2_asset;
+      v2_assets_route ~root:Config.v2_path;
       page_routes t;
       package_route t;
       graphql_route t;
-      mcp_route;
+      mcp_route t;
       sitemap_routes;
       Dream.scope ""
         [ Dream_encoding.compress; middleware_text_utf8 ]

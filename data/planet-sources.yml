@@ -288,7 +288,7 @@
 - id: terrateam
   name: Terrateam Blog
   url: https://terrateam.io/rss-ocaml.xml
-  publish_all: true
+  publish_all: false
 - id: ryan
   name: ryan.freumh.org
   url: https://ryan.freumh.org/ocaml.xml
@@ -305,3 +305,36 @@
   name: Benjamin Thuillier
   url: https://gilwath.com/atom.xml
   publish_all: false
+- id: grm
+  name: grim.cargocut.org
+  url: https://grim.cargocut.org/atom.xml
+# Mixed OCaml/Lean blog.
+- id: kirancodes
+  name: Kiran Gopinathan
+  url: https://kirancodes.me/rss.xml
+  publish_all: false
+# Mixed blog (games, synthesisers, build systems).
+- id: gridbugs
+  name: Gridbugs
+  url: https://www.gridbugs.org/rss.xml
+  publish_all: false
+# Mixed blog (systems, research, tooling).
+- id: mort
+  name: Richard Mortier
+  url: https://mort.io/rss.xml
+  publish_all: false
+- id: sim642
+  name: Simmo Saan
+  url: https://sim642.eu/feed.xml
+  publish_all: false
+# The site's <link rel="alternate"> points at its template's default feed; use
+# the real one.
+- id: tensors
+  name: tensors.ink
+  url: https://tensors.ink/rss.xml
+  publish_all: false
+# The blog page advertises no feed; Hugo serves the OCaml category's at
+# index.xml.
+- id: lexifi
+  name: LexiFi
+  url: https://www.lexifi.com/blog/ocaml/index.xml

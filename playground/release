@@ -1,0 +1,7 @@
+# The prebuilt playground assets the server is built with: the
+# playground-asset.tar.gz of this release of ocaml/ocaml.org, published by
+# .github/workflows/release-playground.yml, which also opens the pull request
+# that updates this file. Read by playground/fetch.sh (make playground-fetch,
+# the Dockerfile, CI).
+PLAYGROUND_RELEASE=playground-5.5.2-6d6544b
+PLAYGROUND_SHA256=c00d61097f16a59b29e88e7453e0da50338a187cbc10a69bbec6005790c23477

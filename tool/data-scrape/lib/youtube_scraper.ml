@@ -29,22 +29,13 @@ let kind_of_yaml = function
   | `String s -> kind_of_string s
   | _ -> Error (`Msg "Expected a string for kind")
 
-type source_metadata = {
+type source = {
   name : string;
   kind : kind;
   id : string;
-  publish_all : bool option;
+  publish_all : bool; [@default true]
 }
 [@@deriving of_yaml]
-
-type source = { name : string; kind : kind; id : string; publish_all : bool }
-[@@deriving stable_record ~version:source_metadata ~modify:[ publish_all ]]
-
-let source_of_yaml x =
-  x |> source_metadata_of_yaml
-  |> Result.map
-       (source_of_source_metadata
-          ~modify_publish_all:(Option.value ~default:true))
 
 type source_list = source list [@@deriving of_yaml]
 
@@ -72,9 +63,9 @@ let walk_mrss xml =
     let tweak url =
       url |> String.split_on_char '/'
       |> List.filter_map (function
-           | "?version=3" -> None
-           | "v" -> Some "watch"
-           | str -> Some str)
+        | "?version=3" -> None
+        | "v" -> Some "watch"
+        | str -> Some str)
       |> String.concat "/"
     in
     match (Xmlm.input xml, tags) with
@@ -114,14 +105,15 @@ let video_opt source = function
       Some published,
       Some author_name,
       Some author_uri ) ->
+      let what field = Printf.sprintf "the %s of video %s" field url in
       Some
         {
-          Data_packer.Vid.title;
+          Data_packer.Vid.title = Utf_8.sanitize ~what:(what "title") title;
           url;
           thumbnail;
-          description;
+          description = Utf_8.sanitize ~what:(what "description") description;
           published;
-          author_name;
+          author_name = Utf_8.sanitize ~what:(what "author") author_name;
           author_uri;
           source_link = source |> source_to_url |> Uri.to_string;
           source_title = source.name;
@@ -184,29 +176,28 @@ let scrape yaml_file =
     let sources = Array.to_seq sources in
     sources
     |> Seq.concat_map (fun src ->
-           try
-             let feed =
-               src |> source_to_url
-               |> Http_client.get_sync ~max_random_delay:180.0
-             in
-             Xmlm.make_input (`String (0, feed))
-             |> walk_mrss
-             |> Seq.unfold (feed_entry src [])
-             |> Seq.filter (fun video ->
-                    src.publish_all
-                    || String.(
-                         is_sub_ignore_case "caml" video.Data_packer.Vid.title
-                         || is_sub_ignore_case "caml"
-                              video.Data_packer.Vid.description))
-           with e ->
-             let message = Printexc.to_string e in
-             Printf.eprintf " [WARN] Could not fetch %s %s %s\n%!" src.name
-               (source_to_url src |> Uri.to_string)
-               message;
-             errors :=
-               Scrape_report.Error { source_id = source_to_id src; message }
-               :: !errors;
-             Seq.empty)
+        try
+          let feed =
+            src |> source_to_url |> Http_client.get_sync ~max_random_delay:180.0
+          in
+          Xmlm.make_input (`String (0, feed))
+          |> walk_mrss
+          |> Seq.unfold (feed_entry src [])
+          |> Seq.filter (fun video ->
+              src.publish_all
+              || String.(
+                   is_sub_ignore_case "caml" video.Data_packer.Vid.title
+                   || is_sub_ignore_case "caml"
+                        video.Data_packer.Vid.description))
+        with e ->
+          let message = Printexc.to_string e in
+          Printf.eprintf " [WARN] Could not fetch %s %s %s\n%!" src.name
+            (source_to_url src |> Uri.to_string)
+            message;
+          errors :=
+            Scrape_report.Error { source_id = source_to_id src; message }
+            :: !errors;
+          Seq.empty)
     |> VideoSet.of_seq |> Result.ok
   in
   match fetched with
@@ -215,7 +206,7 @@ let scrape yaml_file =
         VideoSet.union fetched scraped
         |> VideoSet.to_seq |> List.of_seq
         |> List.sort (fun a b ->
-               compare b.Data_packer.Vid.published a.Data_packer.Vid.published)
+            compare b.Data_packer.Vid.published a.Data_packer.Vid.published)
       in
       let new_count =
         VideoSet.cardinal (VideoSet.union fetched scraped)

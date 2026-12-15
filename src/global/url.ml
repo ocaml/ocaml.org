@@ -11,6 +11,9 @@ module Package : sig
   val documentation :
     ?hash:string -> ?version:string -> ?page:string -> string -> string
 
+  val documentation_sidebar :
+    ?hash:string -> ?version:string -> string -> string
+
   val file :
     ?hash:string -> ?version:string -> filepath:string -> string -> string
 
@@ -28,6 +31,7 @@ end = struct
   let documentation ?hash ?version ?(page = "index.html") =
     base ?hash ?version ("/doc/" ^ page)
 
+  let documentation_sidebar ?hash ?version = base ?hash ?version "/doc-sidebar"
   let file ?hash ?version ~filepath = base ?hash ?version ("/" ^ filepath)
   let search_index ?version ~digest = base ?version ("/search-index/" ^ digest)
 end
@@ -85,7 +89,9 @@ let learn_platform = "/docs/tools"
 let tools = "/tools"
 let platform = "/platform"
 let tool_page name = "/tools/" ^ name
+let tool_page_authors name = "/tools/" ^ name ^ "/authors"
 let tutorial name = "/docs/" ^ name
+let tutorial_authors name = "/docs/" ^ name ^ "/authors"
 let tutorial_search = "/docs/search"
 let getting_started = "/docs/get-started"
 let installing_ocaml = "/docs/installing-ocaml"

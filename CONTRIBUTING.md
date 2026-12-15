@@ -6,7 +6,7 @@ This guide documents the best way to contribute to the project when adding thing
 
 - **Good First Issues**: if you are either new to the repository or still getting started with OCaml in general, issues marked as a `good first issue` are ideal.
 - **Suggesting Changes**: most of the site content is stored in the `data` directory as Markdown or YAML. To suggest a change or update this content, you can edit those files directly and rebuild the website, detailed in the [HACKING](./HACKING.md) guide. This will promote the content into their `.ml` counterparts. If you would like to suggest entirely new website content or code, please [open an issue](https://github.com/ocaml/ocaml.org/issues) to discuss it first.
-- **Implementing Pages**: most pages are implemented in `src/ocamlorg_frontend/pages` using the [.eml templating preprocessor](https://aantron.github.io/dream/#templates). This is a mixture of OCaml and HTML.
+- **Implementing Pages**: most pages are implemented in `src/ocamlorg_frontend/pages` using the [.eml templating preprocessor](https://camlworks.github.io/dream/#templates). This is a mixture of OCaml and HTML.
 
 ## Reporting Bugs
 
@@ -29,11 +29,14 @@ Anyone can contribute to these sections:
 - [OCaml Cookbook Recipes](#content-cookbook)
 - [Recurring Events](#content-recurring-event)
 - [Upcoming Events](#content-upcoming_event)
+- [Tutorials and Tool Pages](#content-attribution)
 
 OCaml Platform maintainers can contribute to these sections:
 - [The OCaml Changelog](#content-changelog)
 - [Backstage OCaml](#content-backstage)
 - [Platform Tools Releases](#content-platform-tools-release)
+
+All files in `data/` must be encoded in UTF-8, without a byte-order mark. The build rejects any other file and reports its path and the offset of the first invalid byte. Most editors use UTF-8 by default; the repository's `.editorconfig` sets it for editors that support EditorConfig. See [Working With `data/`](HACKING.md#working-with-data) in the HACKING guide for the other rules that apply to `data/`.
 
 The following sections give more details on how to contribute.
 
@@ -59,7 +62,7 @@ Anyone can contribute to the [OCaml Planet](https://ocaml.org/ocaml-planet), whi
 
 If you write about OCaml and have an RSS or Atom feed, you can add your feed to [`data/planet-sources.yml`](data/planet-sources.yml).
 
-When compiling, the feed entries will be downloaded, and Markdown files for each item will be created in [`data/rss`](data/rss/). For instance: [building-ahrefs-codebase-with-melange.md`](data/rss/ahrefs/building-ahrefs-codebase-with-melange.md).
+A daily scraping workflow downloads the feed entries and opens a pull request creating a Markdown file for each item in [`data/planet/`](data/planet/). For instance: [`building-ahrefs-codebase-with-melange.md`](data/planet/ahrefs/building-ahrefs-codebase-with-melange.md). These files are machine-managed, so don't edit them by hand.
 
 If you enable the `publish_all: true` flag in `data/planet-sources.yml`, you must make sure your feed only contains articles about OCaml.
 
@@ -97,7 +100,7 @@ If you notice that a job opportunity is outdated (e.g., already fulfilled or not
 
 ### <a name="content-success-story"></a>Add a Success Story
 
-> Contribute to the [Success Stories](https://ocaml.org/success-stories).
+> Contribute to the [Success Stories](https://ocaml.org/industrial-users).
 
 Success stories are drafted by the ocaml.org maintainers through an interview with the featured company. They cannot be contributed by third parties.
 
@@ -116,7 +119,7 @@ The success stories should be structured in the following way:
 - The solution you implemented, which should describe the role OCaml played in solving the challenge
 - A post-mortem describing the results you had after implementing the solution
 
-You can read [Ahref's Success Story](https://ocaml.org/success-stories/peta-byte-scale-web-crawler) for a good example.
+You can read [Ahrefs' Success Story](https://ocaml.org/success-stories/petabyte-scale-web-crawling-and-data-processing) for a good example.
 
 ### <a name="content-academic-user"></a>Add an Academic User
 
@@ -303,6 +306,20 @@ To contribute OCaml Platform Tools release notes:
 2. Use a clear, descriptive filename (e.g., `2025-02-03-dune-release-2.1.0.md`).
 3. Include relevant metadata at the top of the file (title, tags, etc.).
 4. Submit a pull request with your new file.
+
+### <a name="content-attribution"></a>Editing a Tutorial or Tool Page
+
+Tutorials (`data/tutorials/`) and tool pages (`data/tool_pages/`) carry a
+per-document **"Authors and history"** record in `data/attribution.jsonl`,
+regenerated from git history so contributors are credited uniformly. You don't
+need to do anything about it: pull requests should **not** touch
+`data/attribution.jsonl`. After your pull request merges, a workflow updates
+the records on `main` and proposes the change in a separate, automated pull
+request (see [`tool/attribution`](tool/attribution/README.md)).
+
+To correct a record (a wrong name, a missing credit, a mechanical commit
+counted as authorship), edit the inputs listed in that README, such as
+`.mailmap` or `attribution/overrides/`, never the store itself.
 
 ## Git and GitHub Workflow
 

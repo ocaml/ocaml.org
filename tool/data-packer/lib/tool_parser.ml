@@ -1,8 +1,9 @@
 (* Tool parser - adapted from ood-gen/lib/tool.ml *)
 
 open Import
+open Data_intf.Tool
 
-type lifecycle = [%import: Data_intf.Tool.lifecycle] [@@deriving show]
+type lifecycle = Data_intf.Tool.lifecycle
 
 let lifecycle_of_string = function
   | "incubate" -> Ok `Incubate
@@ -15,7 +16,7 @@ let lifecycle_of_yaml = function
   | `String s -> lifecycle_of_string s
   | _ -> Error (`Msg "Expected string for lifecycle")
 
-type t = [%import: Data_intf.Tool.t] [@@deriving show]
+type t = Data_intf.Tool.t
 
 type metadata = {
   name : string;
@@ -25,12 +26,20 @@ type metadata = {
   description : string;
   lifecycle : lifecycle;
 }
-[@@deriving
-  of_yaml, stable_record ~version:t ~add:[ slug ] ~modify:[ description ]]
+[@@deriving of_yaml]
 
-let of_metadata m =
-  metadata_to_t m ~slug:(Utils.slugify m.name) ~modify_description:(fun desc ->
-      Markdown.Content.(of_string desc |> render))
+let of_metadata
+    ({ name; source; license; synopsis; description; lifecycle } : metadata) : t
+    =
+  {
+    name;
+    slug = Utils.slugify name;
+    source;
+    license;
+    synopsis;
+    description = Markdown.Content.(of_string description |> render);
+    lifecycle;
+  }
 
 let all () =
   Utils.yaml_sequence_file

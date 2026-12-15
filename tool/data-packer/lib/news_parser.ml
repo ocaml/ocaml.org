@@ -1,20 +1,22 @@
 (* News parser - adapted from ood-gen/lib/news.ml *)
 
 open Import
+open Data_intf.News
 
-type t = [%import: Data_intf.News.t] [@@deriving show]
+type t = Data_intf.News.t
 
 type metadata = {
   title : string;
   description : string;
   date : string;
   tags : string list;
-  authors : string list option;
+  authors : string list; [@default []]
 }
-[@@deriving
-  of_yaml, stable_record ~version:t ~add:[ slug; body_html ] ~modify:[ authors ]]
+[@@deriving of_yaml]
 
-let of_metadata m = metadata_to_t m ~modify_authors:(Option.value ~default:[])
+let of_metadata ~slug ~body_html
+    ({ title; description; date; tags; authors } : metadata) : t =
+  { title; description; date; slug; tags; body_html; authors }
 
 let decode (fpath, (head, body)) =
   let ( let* ) = Result.bind in
@@ -30,5 +32,5 @@ let decode (fpath, (head, body)) =
 let all () =
   Utils.map_md_files decode "news/*/*.md"
   |> List.sort (fun (n1 : t) (n2 : t) ->
-         (* Sort by date descending *)
-         String.compare n2.date n1.date)
+      (* Sort by date descending *)
+      String.compare n2.date n1.date)
