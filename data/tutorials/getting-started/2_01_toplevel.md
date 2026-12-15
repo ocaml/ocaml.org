@@ -61,7 +61,15 @@ into the toplevel to make all definitions from the library available. For exampl
 
 ```ocaml
 # Str.quote {|"hello"|};;
-Error: Unbound module Str
+Alert ocaml_deprecated_auto_include:
+OCaml's lib directory layout changed in 5.0. The str subdirectory has been
+automatically added to the search path, but you should add -I +str to the
+command-line to silence this alert (e.g. by adding str to the list of
+libraries in your dune file, or adding use_str to your _tags file for
+ocamlbuild, or using -package str for ocamlfind).
+
+Error: Reference to undefined compilation unit `Str'
+Hint: This means that the interface of a module is loaded, but its implementation is not.
 
 # #require "str";;
 

@@ -36,7 +36,7 @@ the maps, and a function for comparing them.
 
 module StringMap :
   sig
-    type key = string
+    type key = String.t
     type 'a t = 'a Map.Make(String).t
     val empty : 'a t
     val add : key -> 'a -> 'a t -> 'a t
@@ -50,11 +50,11 @@ module StringMap :
 
 After naming the newly-created module `StringMap`, OCaml's toplevel displays the
 module's signature. Since it contains a large number of functions, the output
-copied here is shortened for brevity `(...)`.
+copied here is shortened for brevity `(* ... *)`.
 
 When we created the `StringMap` module, we fed the `Map.Make` functor the `String` module to
 define the type of the map's keys, which we can observe in the `StringMap`'s signature
-(`type key string`). However, we did not yet define the value's type. The value's type will
+(`type key = String.t`). However, we did not yet define the value's type. The value's type will
 be defined when we create our first map.
 
 ## Creating a Map
@@ -196,7 +196,7 @@ You should experiment with different update functions; several behaviors are pos
 To check if a key is a member of a map, use the `mem` function:
 
 ```ocaml
-# StringMap.mem "paguzar" less_lucky_numbers;;
+# StringMap.mem "paguzar" lucky_numbers;;
 - : bool = false
 ```
 
@@ -270,7 +270,7 @@ val even_numbers : int StringMap.t = <abstr>
 Map modules have a `map` function:
 
 ```ocaml
-StringMap.map;;
+# StringMap.map;;
 - : ('a -> 'b) -> 'a StringMap.t -> 'b StringMap.t = <fun>
 ```
 
@@ -315,7 +315,8 @@ We'll start by defining a module for strings that compares them in a case-insens
     type t = string
     let compare a b = String.(compare (lowercase_ascii a) (lowercase_ascii b))
   end;;
-module Istring : sig type t val compare : t -> t -> int end
+module Istring :
+  sig type t = string val compare : string -> string -> int end
 ```
 
 Note that our module has a `type t` and also a `compare` function. Now we can

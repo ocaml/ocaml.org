@@ -766,9 +766,12 @@ let iterator f x l =
 even though you get:
 <!-- $MDX skip -->
 ```ocaml
-  let iterator f x l =
+# let iterator f x l =
     List.fold_right (List.fold_left f) [List.map x l] l;;
-  iterator (fun l x -> x :: l) (fun l -> List.rev l) [[1; 2; 3]]
+val iterator : ('a list -> 'a -> 'a list) -> ('a -> 'a) -> 'a list -> 'a list =
+  <fun>
+# iterator (fun l x -> x :: l) (fun l -> List.rev l) [[1; 2; 3]];;
+- : int list list = [[1; 2; 3]; [3; 2; 1]]
 ```
 
 In case of express need, be sure to add an explanatory

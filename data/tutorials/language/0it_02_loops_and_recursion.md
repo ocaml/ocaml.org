@@ -961,10 +961,7 @@ you can randomly change elements, too.
 The basics of arrays are simple:
 
 ```ocaml
-# let a = Array.create 10 0;;
-Line 1, characters 9-21:
-Alert deprecated: Stdlib.Array.create
-Use Array.make/ArrayLabels.make instead.
+# let a = Array.make 10 0;;
 val a : int array = [|0; 0; 0; 0; 0; 0; 0; 0; 0; 0|]
 # for i = 0 to Array.length a - 1 do
     a.(i) <- i
