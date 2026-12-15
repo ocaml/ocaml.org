@@ -58,9 +58,17 @@
   (copy ../real_paths.ml real_paths.ml))
  (mdx
   (files
+   0it_00_values_functions.md
+   0it_01_basic_datatypes.md
+   0it_05_labels.md
+   0it_06_imperative.md
    1ms_02_first_class_modules.md
+   3ds_00_options.md
+   3ds_03_sets.md
    3ds_04_hashtbl.md
+   3ds_05_seq.md
    4ad_00_metaprogramming.md
+   4ad_01_operators.md
    5rt_00_memory_representation.md)
   (preludes real_paths.ml)
   (libraries unix)))
