@@ -32,7 +32,10 @@
  (rule
   (copy ../real_paths.ml real_paths.ml))
  (mdx
-  (files 1_00_install_OCaml.md 3_03_ocaml_playground.md)
+  (files
+   1_00_install_OCaml.md
+   1_01_a_tour_of_ocaml.md
+   3_03_ocaml_playground.md)
   (preludes real_paths.ml)
   (libraries unix)))
 
@@ -47,6 +50,7 @@
    0tt_02_file_manipulation.md
    0tt_03_calling_c_libraries.md
    1wf_00_using_the_ocaml_compiler_toolchain.md
+   1wf_02_error_handling.md
    1wf_05_garbage_collection.md
    rs_00_guidelines.md)
   (preludes real_paths.ml)
