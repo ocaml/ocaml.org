@@ -26,7 +26,11 @@
    promise is awaited between the read and the mutation), so the plain [Hashtbl]
    needs no mutex. *)
 
-type window = { start : float; mutable count : int }
+type window = {
+  start : float;
+  mutable count : int;
+  mutable warned : bool; (* the first rejection in this window was logged *)
+}
 
 type t = {
   max_requests : int;
@@ -36,7 +40,9 @@ type t = {
       (* Honour [X-Forwarded-For] for the bucket key. Only safe when a trusted
          edge proxy sets or sanitises the header; off by default. *)
   table : (string, window) Hashtbl.t;
-  mutable last_sweep : float; (* last time [sweep_expired] ran, to amortise it *)
+  mutable last_sweep : float;
+      (* last time [sweep_expired] ran, to amortise it *)
+  mutable rejected : int; (* requests rejected since startup *)
 }
 
 let create ?(max_entries = 100_000) ?(trust_xff = false) ~max_requests
@@ -48,10 +54,23 @@ let create ?(max_entries = 100_000) ?(trust_xff = false) ~max_requests
     trust_xff;
     table = Hashtbl.create 1024;
     last_sweep = neg_infinity;
+    rejected = 0;
   }
 
 (* Number of distinct IPs currently tracked (exposed for tests). *)
 let entries t = Hashtbl.length t.table
+
+(* Number of requests rejected since startup: a counter for an alert to watch
+   once the server exposes metrics. *)
+let rejected t = t.rejected
+
+(* Number of buckets that have rejected a request in their current window: a
+   gauge for the same purpose. A full scan, so never on the request path. *)
+let over_limit t ~now =
+  Hashtbl.fold
+    (fun _ w n ->
+      if w.warned && now -. w.start < t.window_seconds then n + 1 else n)
+    t.table 0
 
 (* Drop every window that has fully expired at [now]. Called when the table hits
    its cap so IP churn cannot grow it without bound. The full [Hashtbl.fold] is
@@ -81,6 +100,26 @@ let evict_one t =
   | Seq.Cons (ip, _) -> Hashtbl.remove t.table ip
   | Seq.Nil -> ()
 
+(* [Retry-After] is a whole number of seconds: round up. *)
+let retry_after_seconds retry_after = int_of_float (Float.ceil retry_after)
+
+(* Count a rejection by bucket [ip] and log the first one in its window only:
+   logging every rejection would let a client flood the log at the limiter's own
+   speed. The log names the bucket key, which behind the proxy is the
+   [X-Forwarded-For] address, not the peer that Dream's request log shows. *)
+let reject t w ~now ~ip =
+  let retry_after = w.start +. t.window_seconds -. now in
+  t.rejected <- t.rejected + 1;
+  if not w.warned then (
+    w.warned <- true;
+    let seconds = retry_after_seconds retry_after in
+    Logs.warn (fun m ->
+        m
+          "MCP rate limit: %s exceeded %d requests / %g s; rejecting until the \
+           window resets in %d s (%d rejected so far)"
+          ip t.max_requests t.window_seconds seconds t.rejected));
+  `Limited retry_after
+
 (* [`Ok] if the request is within budget; [`Limited retry_after] with the
    seconds until the current window resets otherwise. Time is injected so the
    core is testable without a clock. *)
@@ -90,7 +129,7 @@ let check t ~now ~ip : [ `Ok | `Limited of float ] =
       if w.count < t.max_requests then (
         w.count <- w.count + 1;
         `Ok)
-      else `Limited (w.start +. t.window_seconds -. now)
+      else reject t w ~now ~ip
   | _ ->
       (* No window, or the previous one has expired: start a fresh one. At the
          cap, sweep expired windows; if that frees nothing (all still fresh),
@@ -99,7 +138,7 @@ let check t ~now ~ip : [ `Ok | `Limited of float ] =
       if Hashtbl.length t.table >= t.max_entries then (
         sweep_expired t ~now;
         if Hashtbl.length t.table >= t.max_entries then evict_one t);
-      Hashtbl.replace t.table ip { start = now; count = 1 };
+      Hashtbl.replace t.table ip { start = now; count = 1; warned = false };
       `Ok
 
 (* Strip a trailing [:port] so requests from the same host share a bucket.
@@ -141,18 +180,37 @@ let client_ip ~trust_xff request =
   in
   strip_port peer
 
+(* A JSON-RPC error, so that a client that reads only JSON-RPC can tell its
+   model it was throttled and when to retry. The id is [null]: the middleware
+   rejects before reading the body, which keeps a rejection cheap. -32000 is the
+   first of the codes JSON-RPC leaves to the server. *)
 let too_many_requests ~retry_after =
+  let seconds = retry_after_seconds retry_after in
+  let message =
+    Printf.sprintf "Rate limit exceeded: retry after %d seconds" seconds
+  in
+  let error =
+    `Assoc
+      [
+        ("code", `Int (-32000));
+        ("message", `String message);
+        ("data", `Assoc [ ("retry_after", `Int seconds) ]);
+      ]
+  in
+  let body =
+    `Assoc [ ("jsonrpc", `String "2.0"); ("id", `Null); ("error", error) ]
+  in
   Dream.respond ~status:`Too_Many_Requests
     ~headers:
       [
         ("Content-Type", "application/json");
-        (* Retry-After is an integer number of seconds; round up. *)
-        ("Retry-After", string_of_int (int_of_float (Float.ceil retry_after)));
+        ("Retry-After", string_of_int seconds);
       ]
-    {|{"error":"rate limit exceeded"}|}
+    (Yojson.Safe.to_string body)
 
-let middleware t handler request =
-  let now = Unix.gettimeofday () in
+(* [now] is injectable for tests. *)
+let middleware ?(now = Unix.gettimeofday) t handler request =
+  let now = now () in
   match check t ~now ~ip:(client_ip ~trust_xff:t.trust_xff request) with
   | `Ok -> handler request
   | `Limited retry_after -> too_many_requests ~retry_after
