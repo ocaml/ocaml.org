@@ -43,11 +43,24 @@ let () =
   Logs.set_reporter (Logs.format_reporter ());
   Logs.set_level (Some Info)
 
+(* Exposed for tests: unhandled exceptions get the internal error page instead
+   of an empty 500 (issue #1178). Dream also calls the error handler for the 4xx
+   and 5xx responses of the application, such as the 404 page and the JSON 429
+   of the MCP rate limiter, which go through unchanged. *)
+let error_handler =
+  Dream.error_template (fun error _debug_dump response ->
+      match (error.Dream.condition, error.Dream.caused_by) with
+      | (`Exn _ | `String _), `Server ->
+          Dream.set_header response "Content-Type" Dream.text_html;
+          Dream.set_body response (Ocamlorg_frontend.internal_error ());
+          Lwt.return response
+      | _ -> Lwt.return response)
+
 let run () =
   Mirage_crypto_rng_unix.use_default ();
   let state = Ocamlorg_package.init () in
   try
-    Dream.run ~interface:"0.0.0.0" ~port:Config.http_port
+    Dream.run ~interface:"0.0.0.0" ~port:Config.http_port ~error_handler
     @@ Dream.logger @@ Middleware.chain @@ Router.router state
   with
   | Unix.Unix_error (err, fn, _) ->
