@@ -7,7 +7,12 @@ val clone : unit -> string Lwt.t
 
 val pull : unit -> string Lwt.t
 (** Does a "git pull" on https://github.com/ocaml/opam-repository. Returns the
-    latest commit id. *)
+    latest commit id. Git's automatic maintenance is turned off for the pull:
+    run {!maintenance} after it. *)
+
+val maintenance : unit -> unit Lwt.t
+(** Runs Git's automatic maintenance on the clone, in the foreground. A failure
+    is logged as a warning, not raised: the clone is still usable without it. *)
 
 val last_commit : unit -> string Lwt.t
 (** Get the latest commit of the opam repository. *)
