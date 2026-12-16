@@ -86,4 +86,9 @@ pin-depends: [
   [ "gluten.0.5.2" "git+https://github.com/mtelvers/gluten.git#8cbce6d903b3e779b1fc3f505ae8702d858ad3a2" ]
   [ "gluten-lwt.0.5.2" "git+https://github.com/mtelvers/gluten.git#8cbce6d903b3e779b1fc3f505ae8702d858ad3a2" ]
   [ "gluten-lwt-unix.0.5.2" "git+https://github.com/mtelvers/gluten.git#8cbce6d903b3e779b1fc3f505ae8702d858ad3a2" ]
+  # ocaml-mdx 2.7.0 with three fixes so that tested tutorials show what the
+  # OCaml toplevel prints: error columns one too high, its own copy of #show
+  # (`type nonrec`, alias lines), and a blank line after printed output once an
+  # error has been shown (realworldocaml/mdx#429). See UPSTREAM.md.
+  [ "mdx.2.7.0" "git+https://github.com/cuihtlauac/mdx.git#8e523bb0c78c8759abaa1cd6bf63535b2e9f00cf" ]
 ]

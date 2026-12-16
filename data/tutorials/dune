@@ -11,12 +11,17 @@
 
 (subdir
  getting-started
+ (rule
+  (copy ../real_paths.ml real_paths.ml))
  (mdx
   (files 1_00_install_OCaml.md 3_03_ocaml_playground.md)
+  (preludes real_paths.ml)
   (libraries unix)))
 
 (subdir
  guides
+ (rule
+  (copy ../real_paths.ml real_paths.ml))
  (mdx
   (files
    0tt_00_formatting_text.md
@@ -27,14 +32,18 @@
    1wf_00_using_the_ocaml_compiler_toolchain.md
    1wf_05_garbage_collection.md
    rs_00_guidelines.md)
+  (preludes real_paths.ml)
   (libraries unix)))
 
 (subdir
  language
+ (rule
+  (copy ../real_paths.ml real_paths.ml))
  (mdx
   (files
    1ms_02_first_class_modules.md
    3ds_04_hashtbl.md
    4ad_00_metaprogramming.md
    5rt_00_memory_representation.md)
+  (preludes real_paths.ml)
   (libraries unix)))
