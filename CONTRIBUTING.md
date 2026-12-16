@@ -29,6 +29,7 @@ Anyone can contribute to these sections:
 - [OCaml Cookbook Recipes](#content-cookbook)
 - [Recurring Events](#content-recurring-event)
 - [Upcoming Events](#content-upcoming_event)
+- [Tutorials and Exercises](#content-tutorial)
 - [Tutorials and Tool Pages](#content-attribution)
 
 OCaml Platform maintainers can contribute to these sections:
@@ -240,6 +241,34 @@ You can add a new recurring event by adding it to the YAML file [data/events/rec
 > Contribute to the [Upcoming Event](https://ocaml.org/community).
 
 You can add a new upcoming event by creating a new Markdown file in [data/events/](data/events/).
+
+### <a name="content-tutorial"></a>Tutorials and Exercises
+
+Tutorials live in `data/tutorials/`, one subdirectory per section, and exercises in `data/exercises/`. The code blocks in them are tests: [mdx](https://github.com/realworldocaml/mdx) runs every OCaml and shell block of the files listed in `data/tutorials/dune` (all exercises are tested) and fails the build if the output in the file differs from what the current compiler produces. Run the tests with `make test_code_examples`, and see what is covered with `make mdx-coverage`.
+
+#### How mdx Reads a Code Block
+
+- Only fences written as three backticks at the start of a line count. Indented or quoted fences and `~~~` fences are not tested. A space between the backticks and the label (```` ``` ocaml ````) is mdx's legacy label syntax: ```` ``` ocaml ```` still runs, as a plain code block (so it fails if it holds `#` prompts), and any other word after the space fails the whole file; the coverage check rejects both.
+- ` ```ocaml ` blocks are evaluated in a toplevel. A block whose first non-blank line starts with `#` and a space is a toplevel session: each phrase ends with `;;`, continuation lines are indented by two spaces, and what follows a phrase is its expected output. A block without prompts is evaluated as a whole; it must run without an error, an exception or a warning, which mdx would otherwise append to the file as a ` ```mdx-error ` block.
+- ` ```sh ` and ` ```bash ` blocks are shell sessions: lines starting with a `$` and a space are commands, the other lines are their expected output, and `mdx` runs them with `sh` in the build directory. Label them `sh`: mdx also accepts `bash` but still runs it with `sh`, so the coverage check rejects `bash` in tested files. ` ```shell ` is **not** run; use it for commands the reader is meant to type but that cannot run in a test, such as installing opam or creating a switch.
+- Use ` ```text ` for anything that is not code to run: elided output, pseudo-code, the shape of a value.
+- A `<!-- $MDX ... -->` comment on the line just before a fence changes how it is handled. The usual ones are `skip` (do not run), `env=name` (run in a separate toplevel, so that an `open` does not leak into the rest of the file), `dir=examples` for shell blocks, and `file=examples/foo.ml` to show and check a file's contents.
+- Fenced blocks inside HTML comments are still run.
+- Expected output is what the `ocaml` and `utop` toplevels print. OCaml.org pins an mdx that prints toplevel output the way they do (see `UPSTREAM.md`), and every tested directory loads `data/tutorials/real_paths.ml` as a prelude, so that types are printed with their full paths (`'a option`, not `'a t`); a new mdx stanza needs the same `copy` rule and `preludes` entry as the existing ones.
+- To test commands that compile a file the tutorial shows, put the file in the section's `examples/` directory, show it with `file=examples/foo.ml`, and run the commands in a ` ```sh ` block marked `dir=examples`; `data/tutorials/guides/0tt_01_command_line_arguments.md` is the model. Dune picks up the example files as dependencies on its own.
+
+#### Checking a Change
+
+Run `make test_code_examples`. When the only differences are output that legitimately changed, for instance after a compiler upgrade, `opam exec -- dune promote` writes the new output into the file; review the diff before committing it. When mdx reports a syntax error inside a block that is valid OCaml, the cause is almost always a continuation line that is not indented, or a comment placed before the `#` prompt instead of after it.
+
+Skip a block only when it cannot run: it reads the terminal, needs a library or files the test has no access to, loops or overflows by design, or deliberately does not type-check, or it is a fragment or an excerpt. Say why in a comment on the line above the directive (or above the fence, for an inline `skip` label); the coverage check fails on a skip without one:
+
+```markdown
+<!-- Reads from standard input, which the test harness does not provide. -->
+<!-- $MDX skip -->
+```
+
+The coverage report lists these reasons. A file added to `data/tutorials/dune` must keep at least one live block; `tool/check-mdx-coverage.sh` fails the build otherwise. It also rejects labels mdx would silently ignore, and `<!-- $MDX ... -->` lines mdx would not recognise as directives (labels are comma-separated, and nothing may follow the `-->`).
 
 ### <a name="content-changelog"></a>OCaml Changelog
 
