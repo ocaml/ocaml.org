@@ -29,6 +29,7 @@ val permutation : 'a list -> 'a list = <fun>
 ## Statement
 
 Generate a random permutation of the elements of a list.
+<!-- Random permutation: the page shows one sample, and mdx's default seed gives a different order. -->
 <!-- $MDX skip -->
 ```ocaml
 # permutation ["a"; "b"; "c"; "d"; "e"; "f"];;

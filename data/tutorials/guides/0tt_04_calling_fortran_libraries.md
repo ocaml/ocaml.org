@@ -132,6 +132,7 @@ functions that are used.
 Now in an OCaml file (gtd6.ml) we have to define the external reference
 to the function and a function to call it.
 
+<!-- `print_double` is unbound, and the `gtd6_t` C stub and the Fortran library are not linked into the test toplevel. -->
 <!-- $MDX skip -->
 ```ocaml
 external temp : int -> float -> float -> float -> float -> float = "gtd6_t"

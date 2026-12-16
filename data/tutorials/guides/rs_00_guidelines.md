@@ -42,6 +42,7 @@ debugging).
 
 In place of
 
+<!-- Fragment: the “large expression” placeholders are not OCaml (U+201C is an invalid character), and `...` stands for the rest. -->
 <!-- $MDX skip -->
 ```ocaml
 let temp =
@@ -55,6 +56,7 @@ let temp =
 
 write
 
+<!-- Fragment: the “large expression” placeholders are not OCaml (U+201C is an invalid character), and `...` stands for the rest. -->
 <!-- $MDX skip -->
 ```ocaml
 let t =
@@ -73,6 +75,7 @@ let temp =
 In the case of an iterator whose argument is a complex function, define
 the function by a `let` binding as well. In place of
 
+<!-- Fragment: `blabla` is a placeholder for the function body, and is unbound. -->
 <!-- $MDX skip -->
 ```ocaml
 List.map
@@ -85,6 +88,7 @@ List.map
 
 write
 
+<!-- Fragment: `blabla` is a placeholder for the function body, and is unbound. -->
 <!-- $MDX skip -->
 ```ocaml
 let f x =
@@ -167,6 +171,7 @@ An example of what to avoid, the following comment uses technical words
 and is thus masquerading as a real comment, but it has no additional
 information of interest:
 
+<!-- Fragment: the lambda-term type with constructors `Var`, `Abs` and `App` is not defined on this page. -->
 <!-- $MDX skip -->
 ```ocaml
 (*
@@ -201,6 +206,7 @@ while allowing a useful verification upon execution.
 For example, the conditions to validate a function's arguments
 are usefully verified by assertions.
 
+<!-- Fragment: `...` stands for the rest of the body, a syntax error. -->
 <!-- $MDX skip -->
 ```ocaml
 let f x =
@@ -261,6 +267,7 @@ with `1` and `0`.
 
 Example:
 
+<!-- Fragment: `...` stands for the function bodies, a syntax error. -->
 <!-- $MDX skip -->
 ```ocaml
 let add_expression expr1 expr2 = ...
@@ -294,6 +301,7 @@ notation. Thus you will prefer short but meaningful module names.
 > gives rise to difficult-to-detect semantic errors.
 >
 
+<!-- Fragment: `...` stands for elided code, a syntax error. -->
 <!-- $MDX skip -->
 ```ocaml
 let lim = String.length name - 1 in
@@ -319,7 +327,6 @@ and this could be perfectly silent, since many of
 leads to subtle bugs in the display that are difficult to trace. For
 instance:
 
-<!-- $MDX skip -->
 ```ocaml
 let f () =
   Format.print_string "Hello World!"; print_newline ()
@@ -341,6 +348,7 @@ For the same reason, open large libraries such as the one with
 arbitrary-precision integers so as not to burden the program that uses
 them.
 
+<!-- Needs the `num` library, which the test does not load: `Num` is unbound. -->
 <!-- $MDX skip -->
 ```ocaml
 open Num
@@ -436,6 +444,7 @@ construct.
  replaced by an explicit pattern-matching. For instance, instead of
  `let [x; y] as l = List.map succ     (l1 @ l2) in expression` write:
 
+<!-- Fragment: `l1`, `l2` and `expression` are unbound. -->
 <!-- $MDX skip -->
 ```ocaml
 match List.map succ (l1 @ l2) with
@@ -446,6 +455,7 @@ match List.map succ (l1 @ l2) with
 * Global definition with destructuring `let` statements should be rewritten with
  explicit pattern-matching and tuples:
 
+<!-- Fragment: `l1` and `l2` are unbound. -->
 <!-- $MDX skip -->
 ```ocaml
 let x, y, l =
@@ -467,6 +477,7 @@ result. To this end:
 
 * use a vacuous binding and suppress the sequence warning of
 
+<!-- Fragment: `f` and `l` are unbound. -->
 <!-- $MDX skip -->
 ```ocaml
 List.map f l;
@@ -474,6 +485,7 @@ print_newline ()
 ```
 
 write
+<!-- Fragment: `f` and `l` are unbound. -->
 <!-- $MDX skip -->
 ```ocaml
 let _ = List.map f l in
@@ -483,6 +495,7 @@ print_newline ()
 * You can also use the predefined function `ignore : 'a     -> unit`,
  which ignores its argument to return `unit`.
 
+<!-- Fragment: `f` and `l` are unbound. -->
 <!-- $MDX skip -->
 ```ocaml
 ignore (List.map f l);
@@ -505,6 +518,7 @@ print_newline ()
  the programmer should have called `iter` instead of `map`, then
  simply write:
 
+<!-- Fragment: `f` and `l` are unbound. -->
 <!-- $MDX skip -->
 ```ocaml
 List.iter f l;
@@ -517,7 +531,6 @@ procedural part from the functional part of the function
 elegantly solves the problem, and the resulting program just looks
 better afterwards! For instance, you would turn the problematic
 definition
-<!-- $MDX skip -->
 ```ocaml
 let add x y =
   if x > 1 then print_int x;
@@ -559,6 +572,7 @@ argument explicitly.
 
 To simply traverse an array or a string, use a `for` loop.
 
+<!-- Fragment: `...` stands for the loop body, a syntax error. -->
 <!-- $MDX skip -->
 ```ocaml
 for i = 0 to Array.length v - 1 do
@@ -568,7 +582,6 @@ done
 
 If the loop is complex or returns a result, use a recursive function.
 
-<!-- $MDX skip -->
 ```ocaml
 let find_index e v =
   let rec loop i =
@@ -623,6 +636,7 @@ for the program's main function. If you must catch every
 exception in order to maintain an algorithm's invariant, be careful to name
 the exception and re-raise it after having reset the invariant.
 Typically:
+<!-- Fragment: `...` stands for the file names, a syntax error. -->
 <!-- $MDX skip -->
 ```ocaml
 let ic = open_in ...
@@ -717,7 +731,6 @@ type type_of_definition =
 for Boolean flags when the interpretation of constructors `true` and
 `false` are clear. The usefulness of the following
 types' definitions are then questionable:
-<!-- $MDX skip -->
 ```ocaml
 type switch = On | Off
 type bit = One | Zero
@@ -743,12 +756,14 @@ well thought out by the library's author, so it's useless to
 reinvent them.
 
 Write:
+<!-- Fragment: `square` is unbound. -->
 <!-- $MDX skip -->
 ```ocaml
 let square_elements elements = List.map square elements
 ```
 
 rather than:
+<!-- Fragment: `square` is unbound. -->
 <!-- $MDX skip -->
 ```ocaml
 let rec square_elements = function
@@ -757,14 +772,12 @@ let rec square_elements = function
 ```
 
 On the other hand, avoid writing:
-<!-- $MDX skip -->
 ```ocaml
 let iterator f x l =
   List.fold_right (List.fold_left f) [List.map x l] l
 ```
 
 even though you get:
-<!-- $MDX skip -->
 ```ocaml
 # let iterator f x l =
     List.fold_right (List.fold_left f) [List.map x l] l;;
@@ -840,7 +853,6 @@ future.
   * It is a bad idea to use imperative style to code a function that
  is *naturally* recursive. For instance, to compute the length of
  a list, you shouldn't write:
-<!-- $MDX skip -->
 ```ocaml
 let list_length l =
   let l = ref l in
@@ -853,7 +865,6 @@ let list_length l =
 
 in place of the following recursive function that's so simple and
 clear:
-<!-- $MDX skip -->
 ```ocaml
 let rec list_length = function
   | [] -> 0
@@ -898,6 +909,7 @@ unreadable program.
 Here are a number of common ways to write overly-complicated code:
 
 * Use useless (hence novice for readability) `if then else`, as in
+<!-- Fragment: `psused` is unbound. -->
 <!-- $MDX skip -->
 ```ocaml
 let flush_ps () =
@@ -905,6 +917,7 @@ let flush_ps () =
 ```
 
 or (more subtle)
+<!-- Fragment: `last_is_dvi` is unbound. -->
 <!-- $MDX skip -->
 ```ocaml
 let sync b =
@@ -914,6 +927,7 @@ let sync b =
 * Code one construct with another. For example, code a `let ... in` by
  the application of an anonymous function to an argument. You would
  write<br />
+<!-- Fragment: `e1` and `e2` are unbound. -->
 <!-- $MDX skip -->
 ```ocaml
 (fun x y -> x + y)
@@ -921,6 +935,7 @@ let sync b =
 ```
 
 instead of simply writing
+<!-- Fragment: `e1` and `e2` are unbound. -->
 <!-- $MDX skip -->
 ```ocaml
 let x = e1
@@ -948,7 +963,6 @@ x + y
 
 * Another efficient way to write unreadable code is to mix all or some
  of these methods. For example:
-<!-- $MDX skip -->
 ```ocaml
 (fun u -> print_string "world"; print_string u)
   (let temp = print_string "Hello"; "!" in
@@ -1141,6 +1155,7 @@ Indent long character strings with the convention in force at that line,
 plus an indication of string continuation at the end of each line (a `\`
 character at the end of the line omits white spaces at the
 beginning of the next line):
+<!-- Fragment: `...` stands for the body of the `let ... in`, a syntax error. -->
 <!-- $MDX skip -->
 ```ocaml
 let universal_declaration =
@@ -1206,6 +1221,7 @@ embedded construct (otherwise subsequent clauses of the enclosing
 pattern-matching construct will automatically be associated with the
 enclosed pattern-matching construct). For example:
 
+<!-- Fragment: `...` stands for elided clauses, a syntax error. -->
 <!-- $MDX skip -->
 ```ocaml
 match x with
@@ -1222,6 +1238,7 @@ match x with
 In the same way, a sequence which appears in the `then` or `else` part
 of a conditional must be delimited:
 
+<!-- Fragment: `cond` and `e1` to `e4` are unbound. -->
 <!-- $MDX skip -->
 ```ocaml
 if cond then begin
@@ -1306,6 +1323,7 @@ When an operator takes complex arguments, or in the presence of multiple
 calls to the same operator, start the next line with the operator,
 and don't indent the rest of the operation. For example:
 
+<!-- Fragment: `x`, `y`, `z`, `t` and `u` are unbound. -->
 <!-- $MDX skip -->
 ```ocaml
 x + y + z
@@ -1320,6 +1338,7 @@ When dealing with a “large expression” in such an operation sequence,
 it's preferable to define the “large expression” with the help of a `let in`
 construction than to indent the line. In place of
 
+<!-- Fragment: the “large expression” placeholder is not OCaml (U+201C is an invalid character). -->
 <!-- $MDX skip -->
 ```ocaml
 x + y + z
@@ -1329,6 +1348,7 @@ x + y + z
 
 write
 
+<!-- Fragment: the “large expression” placeholder is not OCaml (U+201C is an invalid character). -->
 <!-- $MDX skip -->
 ```ocaml
 let t =
@@ -1341,6 +1361,7 @@ You most certainly must bind expressions too large to be written
 in one operation when using a combination of operators. In place of
 the unreadable expression
 
+<!-- Fragment: the “large expression” placeholder is not OCaml (U+201C is an invalid character). -->
 <!-- $MDX skip -->
 ```ocaml
 (x + y + z * t)
@@ -1350,6 +1371,7 @@ the unreadable expression
 
 write
 
+<!-- Fragment: the “large expression” placeholder is not OCaml (U+201C is an invalid character). -->
 <!-- $MDX skip -->
 ```ocaml
 let u =
@@ -1360,6 +1382,7 @@ let u =
 
 These guidelines extend to all operators. For example:
 
+<!-- Fragment: the “large expression” placeholder is not OCaml (U+201C is an invalid character). -->
 <!-- $MDX skip -->
 ```ocaml
 let u =
@@ -1377,6 +1400,7 @@ better offset the definition.
 
 With a regular indentation of 1 or 2 spaces:
 
+<!-- Fragment: the `C` and `D` clauses have no body and `...` stands for the rest, a syntax error. -->
 <!-- $MDX skip -->
 ```ocaml
 let f x = function
@@ -1399,6 +1423,7 @@ Other conventions are acceptable, for example:
 
 * The body is left-justified when pattern-matching.
 
+<!-- Fragment: the `C` and `D` clauses have no body and `...` stands for the rest, a syntax error. -->
 <!-- $MDX skip -->
 ```ocaml
 let f x = function
@@ -1416,6 +1441,7 @@ let f x = function
 
 * The body is justified just under the name of the defined function.
 
+<!-- Fragment: `...` stands for elided code, a syntax error. -->
 <!-- $MDX skip -->
 ```ocaml
 let f x =
@@ -1437,6 +1463,7 @@ The expression following a definition introduced by `let` is indented to
 the same level as the keyword `let`, and the keyword `in`, which
 introduces it, is written at the end of the line:
 
+<!-- Fragment: `...` stands for the definition of `expr1`, a syntax error. -->
 <!-- $MDX skip -->
 ```ocaml
 let expr1 = ... in
@@ -1446,6 +1473,7 @@ expr1 + expr1
 In the case of a series of `let` definitions, the preceding rule implies.
 These definitions should be placed at the same indentation level:
 
+<!-- Fragment: `...` stands for the definitions and the final expression, a syntax error. -->
 <!-- $MDX skip -->
 ```ocaml
 let expr1 = ... in
@@ -1461,6 +1489,7 @@ let n = ... in
 Variation: some write the keyword `in` alone on one line to set apart
 the final expression of the computation:
 
+<!-- Fragment: `...` stands for the definitions of `e1` and `e2`, a syntax error. -->
 <!-- $MDX skip -->
 ```ocaml
 let e1 = ... in
@@ -1483,6 +1512,7 @@ Mult_expression (new_expr, new_expr)
 Write conditions with multiple branches at the same level of
 indentation:
 
+<!-- Fragment: `...` stands for the rest of each conditional, a syntax error. -->
 <!-- $MDX skip -->
 ```ocaml
 if cond1 ...
@@ -1496,6 +1526,7 @@ if cond3 ...
 
 If the condition's size and the expressions allow, write:
 
+<!-- Fragment: `cond1` to `cond3` and `e1` to `e4` are unbound. -->
 <!-- $MDX skip -->
 ```ocaml
 if cond1 then e1 else
@@ -1508,6 +1539,7 @@ e4
 If expressions in the branches of multiple conditions have to be
 enclosed (when they include statements for instance), write:
 
+<!-- Fragment: `...` stands for the rest of the conditional, a syntax error. -->
 <!-- $MDX skip -->
 ```ocaml
 if cond then begin
@@ -1522,6 +1554,7 @@ if cond3 then ...
 Some suggest another method for multiple conditionals: starting each
 line by the keyword `else`:
 
+<!-- Fragment: `...` stands for the rest of each conditional, a syntax error. -->
 <!-- $MDX skip -->
 ```ocaml
 if cond1 ...
@@ -1672,6 +1705,7 @@ Arrows of pattern-matching clauses should not be aligned.
 For a `match` or a `try`, align the clauses with the beginning of the
 construct:
 
+<!-- Fragment: a `match` and a `try` side by side, with `...` for the handlers, a syntax error. -->
 <!-- $MDX skip -->
 ```ocaml
 match lam with
@@ -1687,6 +1721,7 @@ try f x with
 Put the keyword `with` at the end of the line. If the preceding
 expression extends beyond one line, put `with` on its own line:
 
+<!-- Fragment: `...` stands for the rest of the conditional and the handlers, a syntax error. -->
 <!-- $MDX skip -->
 ```ocaml
 try
@@ -1706,6 +1741,7 @@ with
 If the expression on the right of the pattern-matching arrow is too
 large, cut the line after the arrow.
 
+<!-- Fragment: the `Var v` clause has no body, a syntax error. -->
 <!-- $MDX skip -->
 ```ocaml
 match lam with
@@ -1719,6 +1755,7 @@ match lam with
 Some programmers generalise this rule to all clauses as soon as one
 expressions overflows. They will then indent the last clause like this:
 
+<!-- Fragment: a lone `match` clause, a syntax error. -->
 <!-- $MDX skip -->
 ```ocaml
 | Var v ->
@@ -1728,7 +1765,6 @@ expressions overflows. They will then indent the last clause like this:
 Other programmers go one step further and apply this rule systematically
 to any clause of any pattern-matching.
 
-<!-- $MDX skip -->
 ```ocaml
 let rec fib = function
   | 0 ->
@@ -1754,6 +1790,7 @@ Similarly to `match` or `try`, pattern-matching of anonymous functions,
 starting with `function`, are indented with respect to the `function`
 keyword:
 
+<!-- Fragment: `map` and `lambda_list` are unbound, and the lambda-term type is not defined on this page. -->
 <!-- $MDX skip -->
 ```ocaml
 map
@@ -1771,6 +1808,7 @@ to several reasonable styles that obey the preceding pattern-matching rules
 (the one for anonymous functions being evidently excepted). See
 above for recommended styles.
 
+<!-- Fragment: the lambda-term constructors `Abs`, `App` and `Var` are not defined on this page. -->
 <!-- $MDX skip -->
 ```ocaml
 let rec size_lambda accu = function
@@ -1791,6 +1829,7 @@ let rec size_lambda accu = function
 This consists in indenting normally under the keyword `match` or
 `function` that has previously been pushed to the right. Don't write:
 
+<!-- Fragment: `...` stands for the other clauses, a syntax error. -->
 <!-- $MDX skip -->
 ```ocaml
 let rec f x = function
@@ -1800,6 +1839,7 @@ let rec f x = function
 
 but choose to indent the line under the `let` keyword:
 
+<!-- Fragment: `...` stands for the other clauses, a syntax error. -->
 <!-- $MDX skip -->
 ```ocaml
 let rec f x = function
@@ -1816,6 +1856,7 @@ let rec f x = function
 Careful alignment of pattern-matching arrows is considered bad
 practice, as exemplified in the following fragment:
 
+<!-- Fragment: the constructors `C1` and `Long_name` are not defined on this page. -->
 <!-- $MDX skip -->
 ```ocaml
 let f = function
@@ -1867,7 +1908,6 @@ write a function that is recursive in its tail (or *tail-rec*). This
 is a function that just ends by a recursive call (which is not the case
 here, since a call to `+` has to be performed after the recursive call has
 returned). Just use an accumulator for intermediate results, as in:
-<!-- $MDX skip -->
 ```ocaml
 let list_length l =
   let rec loop accu = function

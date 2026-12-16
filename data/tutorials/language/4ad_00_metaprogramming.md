@@ -16,6 +16,7 @@ To start with an example, here is how the following source code would be altered
 by [this
 preprocessor](https://github.com/ocaml-ppx/ppxlib/tree/main/examples/simple-extension-rewriter):
 
+<!-- Needs the `get_env` PPX, which the test does not run: the compiler rejects the extension node as uninterpreted. -->
 <!-- $MDX skip -->
 ```ocaml
 Printf.printf "This program has been compiled by user: %s" [%get_env "USER"]
@@ -25,7 +26,6 @@ The preprocessor will replace [%get_env "USER"] with the content of the USER
 environment variable at compile time. This environment variable has no effect at
 runtime. For example, if USER is set to "JohnDoe", the line would become:
 
-<!-- $MDX skip -->
 ```ocaml
 Printf.printf "This program has been compiled by user: %s" "JohnDoe"
 ```
@@ -267,6 +267,7 @@ patterns, etc.), `@@` is for the closest block (type declaration, class fields, 
 and `@@@` is a floating attribute. More information for the syntax can be
 found in the [manual](https://v2.ocaml.org/manual/attributes.html).
 
+<!-- Excerpt: `…` stands for elided structure items and is an invalid character (U+2026). -->
 <!-- $MDX skip -->
 ```ocaml
 module X = struct
@@ -321,6 +322,7 @@ is, the parser accepts the same thing for an `.ml` file as the payload of an
 extension node. See the [formal
 syntax](https://v2.ocaml.org/manual/extensionnodes.html).
 
+<!-- No PPX handles `html` here, so the compiler rejects the extension nodes as uninterpreted. -->
 <!-- $MDX skip -->
 ```ocaml
 (* An extension node as an expression *)
@@ -337,6 +339,7 @@ is equivalent to the whole block being wrapped in the payload. A formal
 definition of the syntax can be found in the OCaml
 [manual](https://v2.ocaml.org/manual/extensionnodes.html).
 
+<!-- No PPX handles `html` here, so the compiler rejects the extension node as uninterpreted. -->
 <!-- $MDX skip -->
 ```ocaml
 (* An equivalent syntax for [%%html let v = ...] *)
@@ -348,6 +351,7 @@ Note that there is a way to change the expected type of a payload. By adding a
 is, the same as what is accepted in `.mli` files). Similarly, a `?` will turn
 the expected payload into a pattern node.
 
+<!-- `val%ext_name` belongs in a signature, a syntax error in this structure, and no PPX handles `ext_name`. -->
 <!-- $MDX skip -->
 ```ocaml
 (* Two equivalent syntaxes, with signatures as payload *)

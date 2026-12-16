@@ -36,6 +36,7 @@ elements with duplicates are transferred as (N E) lists.
 Since OCaml lists are homogeneous, one needs to define a type to hold
 both single elements and sub-lists.
 
+<!-- Repeats the `rle` definition of the solution: running it again would make the next block print `string rle/2 list`. -->
 <!-- $MDX skip -->
 ```ocaml
 type 'a rle =

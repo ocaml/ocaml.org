@@ -35,6 +35,7 @@ I also wanted to rationalise the module naming scheme for Gtk. So there
 is exactly one top-level module called (surprise!) `Gtk` and all classes
 are inside this module. A test program looks like this:
 
+<!-- Uses MiniGtk, which exists only in this text: the `Gtk` module is unbound. -->
 <!-- $MDX skip -->
 ```ocaml
 let win = new Gtk.window ~title:"My window" ();;
@@ -59,6 +60,7 @@ functions are going to create instances of this type. For instance, the
 function which creates new labels (ie. `GtkLabel` structures) is defined
 this way:
 
+<!-- Declares an external whose C stub, `gtk_label_new_c`, is not linked into the test toplevel, which aborts mdx. -->
 <!-- $MDX skip -->
 ```ocaml
 external gtk_label_new : string -> obj = "gtk_label_new_c"
@@ -115,6 +117,7 @@ pass the return value of, for instance, `gtk_label_new` (go back and
 have a look at how that `external` function was typed). This is shown
 below:
 
+<!-- Uses `gtk_label_new`, declared in a skipped block because its C stub is not linked into the test toplevel. -->
 <!-- $MDX skip -->
 ```ocaml
 (* Example code, not really part of MiniGtk! *)
@@ -131,6 +134,7 @@ Of course the real `label` class doesn't inherit directly from
 Following the Gtk class hierarchy the only class derived directly from
 `gtk_object` is our `widget` class, defined like this:
 
+<!-- Declares externals whose C stubs, `gtk_widget_show_c` and `gtk_widget_show_all_c`, are not linked into the test toplevel. -->
 <!-- $MDX skip -->
 ```ocaml
 external gtk_widget_show : obj -> unit = "gtk_widget_show_c"
@@ -148,6 +152,7 @@ class virtual widget ?show obj =
 This class is considerably more complex. Let's look at the
 initialization code first:
 
+<!-- Excerpt of the `widget` class above without its methods: the initializer calls the undeclared `show` (warning 17). -->
 <!-- $MDX skip -->
 ```ocaml
 class virtual widget ?show obj =
@@ -171,6 +176,7 @@ of external functions. These are basically direct calls to the C library
 (well, in fact there's a tiny bit of wrapper code, but that's not
 functionally important).
 
+<!-- Excerpt of the `widget` class: `method` definitions outside a class are a syntax error. -->
 <!-- $MDX skip -->
 ```ocaml
 method show = gtk_widget_show obj
@@ -187,6 +193,7 @@ between `widget` and `label` is `misc`, a generic class which describes
 a large class of miscellaneous widgets. This class just adds padding and
 alignment around a widget such as a label. Here is its definition:
 
+<!-- Inherits from `widget`, defined in a skipped block, and the C stubs of its externals are not linked into the test toplevel. -->
 <!-- $MDX skip -->
 ```ocaml
 let may f x =
@@ -222,6 +229,7 @@ initialization code. First notice that we take optional `alignment` and
 and mandatory `obj` arguments directly up to `widget`. What do we do
 with the optional `alignment` and `padding`? The initializer uses these:
 
+<!-- Excerpt of the `misc` class: an `initializer` outside a class is a syntax error. -->
 <!-- $MDX skip -->
 ```ocaml
 initializer
@@ -241,6 +249,7 @@ this is done.
 Now we can finally get to the `label` class, which is derived directly
 from `misc`:
 
+<!-- `Justification` is unbound, and the C stubs of the externals are not linked into the test toplevel. -->
 <!-- $MDX skip -->
 ```ocaml
 external gtk_label_new :
@@ -277,6 +286,7 @@ virtual. You can create instances of this class which means it finally
 has to call `gtk_..._new`. This is the initialization code (we discussed
 this pattern above):
 
+<!-- Excerpt of the `label` class: `...` stands for elided arguments, a syntax error. -->
 <!-- $MDX skip -->
 ```ocaml
 class label ~text ... () =
