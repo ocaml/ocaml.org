@@ -113,7 +113,7 @@ Here is the signature of `Array.fold_left`:
 
 ```ocaml
 # Array.fold_left;;
-val fold_left : ('a -> 'b -> 'a) -> 'a -> 'b array -> 'a = <fun>
+- : ('acc -> 'a -> 'acc) -> 'acc -> 'a array -> 'acc = <fun>
 ```
 
 `fold_left f init a` computes `f (... (f(f init a.(0)) a.(1)) ...) a.(n-1)`
@@ -122,7 +122,7 @@ Similarly, we can use the `Array.fold_right` function, which switches the order 
 
 ```ocaml
 # Array.fold_right;;
-val fold_right : ('b -> 'a -> 'a) -> 'b array -> 'a -> 'a = <fun>
+- : ('a -> 'acc -> 'acc) -> 'a array -> 'acc -> 'acc = <fun>
 ```
 
 `fold_right f a init` computes `f a.(0) (f a.(1) ( ... (f a.(n-1) init) ...))`

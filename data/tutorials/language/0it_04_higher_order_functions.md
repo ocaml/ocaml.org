@@ -50,7 +50,7 @@ val say_hi : string -> unit = <fun>
 We can call this function several times, to say "hello" to several people:
 
 ```ocaml
-#say_hi "Xavier";;
+# say_hi "Xavier";;
 Hello, Xavier!
 - : unit = ()
 
@@ -223,8 +223,8 @@ val say_hi_to_many : string list -> unit = <fun>
 # module StringSet = Set.Make(String);;
 module StringSet :
   sig
-    type elt = string
-    type t = StringSet.t
+    type elt = String.t
+    type t = Set.Make(String).t
     val empty : t [...]
   end
 
@@ -305,6 +305,8 @@ Take for example this list of tuples of names and favorite emojis:
   "✨", "Louis";
 ]
 ;;
+val people : (string * string) list =
+  [("🐫", "Sabine"); ("🚀", "Xavier"); ("✨", "Louis")]
 ```
 
 If we wanted to do something with any of these elements, we'd need to split the tuple, and call a function:
@@ -313,10 +315,13 @@ If we wanted to do something with any of these elements, we'd need to split the 
 # let greet emoji name =
   Printf.printf "Glad to see you like %s, %s!\n" emoji name
 ;;
+val greet : string -> string -> unit = <fun>
 
-let emoji, name = List.hd people in
-# greet emoji name
+# let emoji, name = List.hd people in
+greet emoji name
 ;;
+Glad to see you like 🐫, Sabine!
+- : unit = ()
 ```
 
 But we can also uncurry our `greet` function to operate over the entire tuple!
@@ -324,6 +329,8 @@ But we can also uncurry our `greet` function to operate over the entire tuple!
 ```ocaml
 # uncurry greet (List.hd people)
 ;;
+Glad to see you like 🐫, Sabine!
+- : unit = ()
 ```
 
 #### Currying
@@ -339,17 +346,17 @@ The output function will have type `'a -> 'b -> 'c` – notice how the arguments
 Here's our helper:
 
 ```ocaml
-(* [curry] takes a function that is normally curried,
-   and returns a function that takes all arguments at once. *)
-let curry f x y = f (x, y)
-;;
+(* [curry] takes a function that takes all arguments at once,
+   and returns a function that is curried. *)
+# let curry f x y = f (x, y);;
+val curry : ('a * 'b -> 'c) -> 'a -> 'b -> 'c = <fun>
 ```
 
 If we wanted to write `curry` for more arguments, we'd just make a new `curry3` or `curry4` or even `curry5` function that would work exactly the same:
 
 ```ocaml
-let curry4 f w x y z = f (w, x, y, z)
-;;
+# let curry4 f w x y z = f (w, x, y, z);;
+val curry4 : ('a * 'b * 'c * 'd -> 'e) -> 'a -> 'b -> 'c -> 'd -> 'e = <fun>
 ```
 
 Currying can be very useful when you're dealing with lists (which we do a lot in OCaml) and when the list has a single value, but your function takes more than one.
@@ -463,7 +470,7 @@ It receives a value `x` and a function `fn` and as soon as it has both, it calls
 
 But what happens when our functions have more than one argument?
 
-Let's look at an example of string manipulation. We want to get the domain name from an email.
+Let's look at an example of string manipulation. We want a short user name from an email: the first five characters of the part before the `@`.
 
 ```ocaml
 let email = "ocaml.mycamel@ocaml.org"
@@ -471,7 +478,7 @@ let email = "ocaml.mycamel@ocaml.org"
 
 email
 |> String.split_on_char '@'
-|> Fun.flip List.nth 0
+|> Fun.flip List.nth_opt 0
 |> Option.map (fun str -> String.sub str 0 5)
 |> Option.get
 ;;
@@ -491,13 +498,14 @@ open StdLabels
 
 module List = struct
   include List
-  let nth_opt t ~at = nth_opt at t
+  let nth_opt t ~at = nth_opt t at
 end
+;;
 
 email
 |> String.split_on_char ~sep:'@'
 |> List.nth_opt ~at:0
-|> Option.map (String.sub ~off:0 ~len:5)
+|> Option.map (String.sub ~pos:0 ~len:5)
 |> Option.value ~default:"new-user"
 ;;
 ```

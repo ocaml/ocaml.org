@@ -945,7 +945,7 @@ a reference:
 
 ```ocaml
 # let r = ref 100;;
-val r : int Stdlib.ref = {Stdlib.contents = 100}
+val r : int ref = {contents = 100}
 ```
 
 Arrays are another sort of mutable structure provided by OCaml. In
@@ -961,10 +961,7 @@ you can randomly change elements, too.
 The basics of arrays are simple:
 
 ```ocaml
-# let a = Array.create 10 0;;
-Line 1, characters 9-21:
-Alert deprecated: Stdlib.Array.create
-Use Array.make/ArrayLabels.make instead.
+# let a = Array.make 10 0;;
 val a : int array = [|0; 0; 0; 0; 0; 0; 0; 0; 0; 0|]
 # for i = 0 to Array.length a - 1 do
     a.(i) <- i

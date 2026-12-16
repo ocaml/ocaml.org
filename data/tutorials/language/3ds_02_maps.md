@@ -33,10 +33,9 @@ the maps, and a function for comparing them.
 
 ```ocaml
 # module StringMap = Map.Make(String);;
-
 module StringMap :
   sig
-    type key = string
+    type key = String.t
     type 'a t = 'a Map.Make(String).t
     val empty : 'a t
     val add : key -> 'a -> 'a t -> 'a t
@@ -50,11 +49,11 @@ module StringMap :
 
 After naming the newly-created module `StringMap`, OCaml's toplevel displays the
 module's signature. Since it contains a large number of functions, the output
-copied here is shortened for brevity `(...)`.
+copied here is shortened for brevity `(* ... *)`.
 
 When we created the `StringMap` module, we fed the `Map.Make` functor the `String` module to
 define the type of the map's keys, which we can observe in the `StringMap`'s signature
-(`type key string`). However, we did not yet define the value's type. The value's type will
+(`type key = String.t`). However, we did not yet define the value's type. The value's type will
 be defined when we create our first map.
 
 ## Creating a Map
@@ -189,14 +188,14 @@ val updated_lucky_numbers : int StringMap.t = <abstr>
 - : int option = Some 99
 ```
 
-You should experiment with different update functions; several behaviors are possible.
+You should experiment with different update functions; several behaviours are possible.
 
 ## Checking if a Key is Contained in a Map
 
 To check if a key is a member of a map, use the `mem` function:
 
 ```ocaml
-# StringMap.mem "paguzar" less_lucky_numbers;;
+# StringMap.mem "paguzar" lucky_numbers;;
 - : bool = false
 ```
 
@@ -209,7 +208,7 @@ function deciding how to handle entries with identical keys, and it returns a ne
 
 ```ocaml
 # StringMap.union;;
-- : (string -> 'a -> 'a -> 'a option) ->
+- : (StringMap.key -> 'a -> 'a -> 'a option) ->
     'a StringMap.t -> 'a StringMap.t -> 'a StringMap.t
 = <fun>
 ```
@@ -270,7 +269,7 @@ val even_numbers : int StringMap.t = <abstr>
 Map modules have a `map` function:
 
 ```ocaml
-StringMap.map;;
+# StringMap.map;;
 - : ('a -> 'b) -> 'a StringMap.t -> 'b StringMap.t = <fun>
 ```
 
@@ -315,7 +314,8 @@ We'll start by defining a module for strings that compares them in a case-insens
     type t = string
     let compare a b = String.(compare (lowercase_ascii a) (lowercase_ascii b))
   end;;
-module Istring : sig type t val compare : t -> t -> int end
+module Istring :
+  sig type t = string val compare : string -> string -> int end
 ```
 
 Note that our module has a `type t` and also a `compare` function. Now we can
@@ -328,14 +328,13 @@ module IstringMap :
     type key = Istring.t
     type 'a t = 'a Map.Make(Istring).t
     val empty : 'a t
-    val is_empty : 'a t -> bool
-    val mem : key -> 'a t -> bool
     val add : key -> 'a -> 'a t -> 'a t
+    val add_to_list : key -> 'a -> 'a list t -> 'a list t
     val update : key -> ('a option -> 'a option) -> 'a t -> 'a t
     val singleton : key -> 'a -> 'a t
     val remove : key -> 'a t -> 'a t
     (* ... *)
-end
+  end
 
 # let lucky_int_numbers = IstringMap.of_seq @@ List.to_seq [
     ("leostera", 2112);
