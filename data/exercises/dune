@@ -1,3 +1,9 @@
+; The prelude is shared with the tutorials: see data/tutorials/real_paths.ml.
+
+(rule
+ (copy ../tutorials/real_paths.ml real_paths.ml))
+
 (mdx
  (files *.md)
+ (preludes real_paths.ml)
  (libraries unix))

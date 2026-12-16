@@ -48,7 +48,7 @@ val string_of_tree : char mult_tree -> string = <fun>
     match remaining with
     | [] -> tree
     | _ -> failwith "Extra input after tree";;
-val tree_of_string : string -> char mult_tree = <fun>
+val tree_of_string : String.t -> char mult_tree = <fun>
 ```
 
 ## Statement
