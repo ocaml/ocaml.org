@@ -43,6 +43,8 @@ depends: [
   "syndic"
   "alcotest" {with-test}
   "mdx" {with-test & >= "1.10.0"}
+  "sexplib" {with-test}
+  "ppx_deriving" {with-test}
   "ppx_deriving_yaml"
   "yaml"
   "ppx_import"

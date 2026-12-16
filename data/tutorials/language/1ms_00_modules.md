@@ -30,14 +30,14 @@ defines a module named `Athens` and `Berlin`, respectively.
 
 Here is the file `athens.ml`:
 
-<!-- $MDX file=examples/athens.ml -->
+<!-- $MDX file=examples/modules/1-athens/athens.ml -->
 ```ocaml
 let hello () = print_endline "Hello from Athens"
 ```
 
 Here is the file `berlin.ml`:
 
-<!-- $MDX file=examples/berlin.ml -->
+<!-- $MDX file=examples/modules/1-athens/berlin.ml -->
 ```ocaml
 let () = Athens.hello ()
 ```
@@ -46,6 +46,7 @@ To compile them using [Dune](https://dune.build/), at least two
 configuration files are required:
 * The `dune-project` file contains project-wide configuration.
 
+  <!-- $MDX file=examples/modules/1-athens/dune-project -->
   ```lisp
   (lang dune 3.7)
   ```
@@ -54,16 +55,16 @@ configuration files are required:
   `dune` files, one per directory containing things to build. This single line is
   sufficient in this example:
 
+  <!-- $MDX file=examples/modules/1-athens/dune -->
   ```lisp
   (executable (name berlin))
   ```
 
 After you create those files, build and run them:
 
-<!-- $MDX dir=examples -->
-```bash
+<!-- $MDX dir=examples/modules/1-athens -->
+```sh
 $ opam exec -- dune build
-
 $ opam exec -- dune exec ./berlin.exe
 Hello from Athens
 ```
@@ -95,6 +96,7 @@ If you are using a module heavily, you might want to `open` it. This brings the
 module's definitions into scope. In our example, `berlin.ml` could have been
 written:
 
+<!-- Alternative version of berlin.ml, which needs the Athens module. -->
 <!-- $MDX skip -->
 ```ocaml
 open Athens
@@ -150,7 +152,7 @@ implementation has a default interface where everything is public.
 
 Copy the `athens.ml` file into `cairo.ml` and change its contents:
 
-<!-- $MDX file=examples/cairo.ml -->
+<!-- $MDX file=examples/modules/2-cairo/cairo.ml -->
 ```ocaml
 let message = "Hello from Cairo"
 let hello () = print_endline message
@@ -158,6 +160,7 @@ let hello () = print_endline message
 
 As it is, `Cairo` has the following interface:
 
+<!-- Signature excerpt, not a compilable fragment. -->
 <!-- $MDX skip -->
 ```ocaml
 val message : string
@@ -171,7 +174,7 @@ Filenames without extensions must be the same.
 
 To turn `message` into a private definition, don't list it in the `cairo.mli` file:
 
-<!-- $MDX file=examples/cairo.mli -->
+<!-- $MDX file=examples/modules/2-cairo/cairo.mli -->
 ```ocaml
 val hello : unit -> unit
 (** [hello ()] displays a greeting message. *)
@@ -184,7 +187,7 @@ files using the format supported by this tool.
 
 The file `delhi.ml` defines the program calling `Cairo`:
 
-<!-- $MDX file=examples/delhi.ml -->
+<!-- $MDX file=examples/modules/2-cairo/delhi.ml -->
 ```ocaml
 let () = Cairo.hello ()
 ```
@@ -192,22 +195,25 @@ let () = Cairo.hello ()
 Update the `dune` file to allow this example's compilation aside from the
 previous one.
 
+<!-- $MDX file=examples/modules/2-cairo/dune -->
 ```lisp
 (executables (names berlin delhi))
 ```
 
 Compile and execute both programs:
 
-```shell
+<!-- $MDX dir=examples/modules/2-cairo -->
+```sh
 $ opam exec -- dune exec ./berlin.exe
 Hello from Athens
-
 $ opam exec -- dune exec ./delhi.exe
 Hello from Cairo
 ```
 
 You can check that `Cairo.message` is not public by attempting to compile a `delhi.ml` file containing:
 
+<!-- Does not compile, on purpose: Cairo.message is private. -->
+<!-- $MDX skip -->
 ```ocaml
 let () = print_endline Cairo.message
 ```
@@ -223,6 +229,7 @@ Create files named `exeter.mli` and `exeter.ml` with the following contents:
 
 **Interface: `exeter.mli`**
 
+<!-- $MDX file=examples/modules/3-exeter-utop/exeter.mli -->
 ```ocaml
 type aleph = Ada | Alan | Alonzo
 
@@ -237,6 +244,7 @@ val dalet_of : (int, string) Either.t option -> dalet
 
 **Implementation: `exeter.ml`**
 
+<!-- $MDX file=examples/modules/3-exeter-utop/exeter.ml -->
 ```ocaml
 type aleph = Ada | Alan | Alonzo
 
@@ -256,6 +264,7 @@ let dalet_of = function
 
 Update file `dune` to have three targets; two executables: `berlin` and `delhi`; and a library `exeter`.
 
+<!-- $MDX file=examples/modules/3-exeter-utop/dune -->
 ```lisp
 (executables (names berlin delhi) (modules athens berlin cairo delhi))
 (library (name exeter) (modules exeter))
@@ -263,6 +272,7 @@ Update file `dune` to have three targets; two executables: `berlin` and `delhi`;
 
 Run the `opam exec -- dune utop` command. This triggers `Exeter`'s compilation, launches `utop`, and loads `Exeter`.
 
+<!-- $MDX env=modules-exeter -->
 ```ocaml
 # open Exeter;;
 
@@ -272,6 +282,7 @@ type aleph = Ada | Alan | Alonzo
 
 Type `aleph` is public. Values can be created or accessed.
 
+<!-- $MDX env=modules-exeter -->
 ```ocaml
 # #show bet;;
 Unknown element.
@@ -279,15 +290,17 @@ Unknown element.
 
 Type `bet` is private. It is not available outside of the implementation where it is defined, here `Exeter`.
 
+<!-- $MDX env=modules-exeter -->
 ```ocaml
 # #show gimel;;
 type gimel
 
 # Christos;;
+Line 1, characters 0-8:
 Error: Unbound constructor Christos
 
 # #show_val gimel_of_bool;;
-val gimel_of_bool : bool -> gimel
+val gimel_of_bool : bool -> Exeter.gimel
 
 # true |> gimel_of_bool |> gimel_to_string;;
 - : string = "Christos"
@@ -298,21 +311,23 @@ val gimel_of_bool : bool -> gimel
 
 Type `gimel` is _abstract_. Values can be created or manipulated, but only as function results or arguments. Just the provided functions `gimel_of_bool`, `gimel_flip`, and `gimel_to_string` or polymorphic functions can receive or return `gimel` values.
 
+<!-- $MDX env=modules-exeter -->
 ```ocaml
 # #show dalet;;
 type dalet = private Dennis of int | Donald of string | Dorothy
 
-# Donald 42;;
+# Donald "Knuth";;
+Line 1, characters 0-14:
 Error: Cannot create values of the private type Exeter.dalet
 
 # dalet_of (Some (Either.Left 10));;
-- : dalet = Dennis 10
+- : Exeter.dalet = Dennis 10
 
 # let dalet_to_string = function
   | Dorothy -> "Dorothy"
   | Dennis _ -> "Dennis"
   | Donald _ -> "Donald";;
-val dalet_to_string : dalet -> string = <fun>
+val dalet_to_string : Exeter.dalet -> string = <fun>
 ```
 
 The type `dalet` is _read-only_. Pattern matching is possible, but values can only be constructed by the provided functions, here `dalet_of`.
@@ -327,6 +342,8 @@ A module can be defined inside another module. That makes it a _submodule_.
 Let's consider the files `florence.ml` and `glasgow.ml`
 
 **`florence.ml`**
+
+<!-- $MDX file=examples/modules/4-glasgow/florence.ml -->
 ```ocaml
 module Hello = struct
   let message = "Hello from Florence"
@@ -337,6 +354,8 @@ let print_goodbye () = print_endline "Goodbye"
 ```
 
 **`glasgow.ml`**
+
+<!-- $MDX file=examples/modules/4-glasgow/glasgow.ml -->
 ```ocaml
 let () =
   Florence.Hello.print ();
@@ -348,6 +367,8 @@ Definitions from a submodule are accessed by chaining module names, here
 executable:
 
 **`dune`**
+
+<!-- $MDX file=examples/modules/4-glasgow/dune -->
 ```lisp
 (executables (names berlin delhi) (modules athens berlin cairo delhi))
 (executable (name glasgow) (modules florence glasgow))
@@ -413,7 +434,8 @@ module Unit :
 
 The OCaml compiler tool chain can be used to dump an `.ml` file's default interface.
 
-```shell
+<!-- $MDX dir=examples/modules/4-glasgow -->
+```sh
 $ ocamlc -i cairo.ml
 val message : string
 val hello : unit -> unit
@@ -431,6 +453,7 @@ Let's say we feel that a function is missing from the `List` module,
 but we really want it as if it were part of it. In an `extlib.ml` file, we
 can achieve this effect by using the `include` directive:
 
+<!-- $MDX env=modules-extlib -->
 ```ocaml
 module List = struct
   include Stdlib.List
@@ -453,16 +476,16 @@ A module may have an internal state. This is the case for the `Random` module fr
 val s : Random.State.t = <abstr>
 
 # Random.bits ();;
-- : int = 89809344
+- : int = 691769754
 
 # Random.bits ();;
-- : int = 994326685
+- : int = 1061553262
 
 # Random.set_state s;;
 - : unit = ()
 
 # Random.bits ();;
-- : int = 89809344
+- : int = 691769754
 ```
 
 Values returned by `Random.bits` will differ when you run this code. The first

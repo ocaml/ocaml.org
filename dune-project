@@ -68,6 +68,8 @@
    (and
     :with-test
     (>= 1.10.0)))
+  (sexplib :with-test)
+  (ppx_deriving :with-test)
   ; tools/data-packer
   ppx_deriving_yaml
   yaml

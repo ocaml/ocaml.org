@@ -32,6 +32,7 @@ mkdir mixtli; cd mixtli
 In this directory, create four more files: `dune-project`, `dune`, `cloud.ml`, and `wmo.ml`:
 
 **`dune-project`**
+<!-- $MDX file=examples/dune/1-wmo-file/dune-project -->
 ```lisp
 (lang dune 3.7)
 (package (name wmo-clouds))
@@ -40,6 +41,7 @@ In this directory, create four more files: `dune-project`, `dune`, `cloud.ml`, a
 This file contains the global project configuration. It's kept almost to the minimum, including the `lang dune` stanza that specifies the required Dune version and the `package` stanza that makes this tutorial simpler.
 
 **`dune`**
+<!-- $MDX file=examples/dune/1-wmo-file/dune -->
 ```lisp
 (executable
   (name cloud)
@@ -51,6 +53,7 @@ Each directory that requires some sort of build must contain a `dune` file. The 
 - The `public_name nube` stanza means the executable is made available using the name `nube`.
 
 **`wmo.ml`**
+<!-- $MDX file=examples/dune/1-wmo-file/wmo.ml -->
 ```ocaml
 module Stratus = struct
   let nimbus = "Nimbostratus (Ns)"
@@ -62,6 +65,7 @@ end
 ```
 
 **`cloud.ml`**
+<!-- $MDX file=examples/dune/1-wmo-file/cloud.ml -->
 ```ocaml
 let () =
   Wmo.Stratus.nimbus |> print_endline;
@@ -70,21 +74,23 @@ let () =
 
 Here is the resulting output:
 
-```shell
+<!-- $MDX dir=examples/dune/1-wmo-file -->
+```sh
 $ opam exec -- dune exec nube
 Nimbostratus (Ns)
 Cumulonimbus (Cb)
 ```
 
-Here is the directory contents:
+Here are the directory contents:
 
-```shell
-$ tree
-.
-├── dune
-├── dune-project
-├── cloud.ml
-└── wmo.ml
+<!-- $MDX dir=examples/dune/1-wmo-file -->
+```sh
+$ ls
+_build
+cloud.ml
+dune
+dune-project
+wmo.ml
 ```
 
 Dune stores the files it creates, and a copy of the sources, in a directory named `_build`. You don't need to edit anything there. In a project managed using Git, the `_build` directory should be ignored
@@ -105,28 +111,40 @@ Here are the different names:
 - `Wmo` is the name of the module associated with the file `wmo.ml`.
 - `wmo-clouds` is the name of the package built by this project.
 
-The `dune describe` command allows having a look at the project's module structure. Here is its output:
+The `dune describe` command allows having a look at the project's module structure. Here is its output, without the `root` field, which holds the project's absolute path:
 
-```lisp
-((root /home/user/mixtli)
+<!-- $MDX dir=examples/dune/1-wmo-file -->
+```sh
+$ opam exec -- dune describe
+...
  (build_context _build/default)
  (executables
-  ((names (cloud))
+  ((names (nube))
    (requires ())
    (modules
     (((name Wmo)
       (impl (_build/default/wmo.ml))
       (intf ())
-      (cmt (_build/default/.cloud.eobjs/byte/wmo.cmt))
-      (cmti ()))
+      (cmt (_build/default/.cloud.eobjs/byte/dune__exe__Wmo.cmt))
+      (cmti ())
+      (origin source))
      ((name Cloud)
       (impl (_build/default/cloud.ml))
       (intf ())
-      (cmt (_build/default/.cloud.eobjs/byte/cloud.cmt))
-      (cmti ()))))
+      (cmt (_build/default/.cloud.eobjs/byte/dune__exe__Cloud.cmt))
+      (cmti ())
+      (origin source))
+     ((name Dune__exe)
+      (impl (_build/default/.cloud.eobjs/dune__exe.ml-gen))
+      (intf ())
+      (cmt (_build/default/.cloud.eobjs/byte/dune__exe.cmt))
+      (cmti ())
+      (origin
+       (wrapper dune)))))
    (include_dirs (_build/default/.cloud.eobjs/byte)))))
 ```
-<!-- FIXME: update with wmo -->
+
+Dune adds the `Dune__exe` module itself: it wraps the modules of an executable, so that their names cannot clash with those of the libraries it uses.
 
 ## Libraries
 
@@ -142,27 +160,32 @@ mkdir lib
 The `lib` directory is populated with the following source files:
 
 **`lib/dune`**
+<!-- $MDX file=examples/dune/2-lib/lib/dune -->
 ```lisp
 (library (name wmo))
 ```
 
 **`lib/cumulus.mli`**
+<!-- $MDX file=examples/dune/2-lib/lib/cumulus.mli -->
 ```ocaml
 val nimbus : string
 ```
 
 <!-- FIXME: <> strings, no behaviour -->
 **`lib/cumulus.ml`**
+<!-- $MDX file=examples/dune/2-lib/lib/cumulus.ml -->
 ```ocaml
 let nimbus = "Cumulonimbus (Cb)"
 ```
 
 **`lib/stratus.mli`**
+<!-- $MDX file=examples/dune/2-lib/lib/stratus.mli -->
 ```ocaml
 val nimbus : string
 ```
 
 **`lib/stratus.ml`**
+<!-- $MDX file=examples/dune/2-lib/lib/stratus.ml -->
 ```ocaml
 let nimbus = "Nimbostratus (Ns)"
 ```
@@ -176,6 +199,7 @@ rm wmo.ml
 We update the `dune` file building the executable to use the library as a dependency.
 
 **`dune`**
+<!-- $MDX file=examples/dune/2-lib/dune -->
 ```lisp
 (executable
   (name cloud)
@@ -197,6 +221,7 @@ By default, when Dune bundles modules into a library, they are automatically wra
 Here, we are creating a wrapper file for the `wmo` library from the previous section.
 
 **`lib/wmo.ml`**
+<!-- $MDX file=examples/dune/3-wrapper/lib/wmo.ml -->
 ```ocaml
 module Cumulus = Cumulus
 module Stratus = Stratus
@@ -235,6 +260,7 @@ mv lib/stratus.mli lib/stratus/m.mli
 Change from the default behaviour with the `include_subdirs` stanza.
 
 **`lib/dune`**
+<!-- $MDX file=examples/dune/4-subdirs/lib/dune -->
 ```lisp
 (include_subdirs qualified)
 (library (name wmo))
@@ -242,7 +268,8 @@ Change from the default behaviour with the `include_subdirs` stanza.
 
 Update the library wrapper to expose the modules created from the subdirectories.
 
-**`wmo.ml`**
+**`lib/wmo.ml`**
+<!-- $MDX file=examples/dune/4-subdirs/lib/wmo.ml -->
 ```ocaml
 module Cumulus = Cumulus.M
 module Stratus = Stratus.M
@@ -291,7 +318,8 @@ Here is a possible way to fix this using named module types (also known as
 signatures). First, delete the files `lib/cumulus/m.mli` and `lib/stratus/m.mli`.
 Then modify module `Wmo` interface and implementation.
 
-**`wmo.mli`**
+**`lib/wmo.mli`**
+<!-- $MDX file=examples/dune/5-shared-sig/lib/wmo.mli -->
 ```ocaml
 module type Nimbus = sig
   val nimbus : string
@@ -301,7 +329,8 @@ module Cumulus : Nimbus
 module Stratus : Nimbus
 ```
 
-**`wmo.ml`**
+**`lib/wmo.ml`**
+<!-- $MDX file=examples/dune/5-shared-sig/lib/wmo.ml -->
 ```ocaml
 module type Nimbus = sig
   val nimbus : string
@@ -325,38 +354,43 @@ in the [Libraries](#libraries) section. Delete file `lib/cumulus/m.ml`,
 only files we need:
 
 **`lib/dune`**
+<!-- $MDX file=examples/dune/6-wrapped-utop/lib/dune -->
 ```lisp
 (library (name wmo))
 ```
 
 **`lib/cumulus.ml`**
+<!-- $MDX file=examples/dune/6-wrapped-utop/lib/cumulus.ml -->
 ```ocaml
 let nimbus = "Cumulonimbus (Cb)"
 let altus = "Altocumulus (Ac)"
 ```
 
 **`lib/stratus.ml`**
+<!-- $MDX file=examples/dune/6-wrapped-utop/lib/stratus.ml -->
 ```ocaml
 let nimbus = "Nimbostratus (Ns)"
 ```
 
 In this setup, running `dune utop` allows discovering what's available.
 
+<!-- $MDX env=dune-wrapped -->
 ```ocaml
 # #show Wmo;;
-module Wmo : sig module Cumulus = Wmo.Cumulus module Stratus = Wmo.Stratus end
+module Wmo :
+  sig module Cumulus = Wmo.Cumulus module Stratus = Wmo.Stratus end
 
 # #show Wmo.Cumulus;;
 module Cumulus : sig val nimbus : string val altus : string end
 
 # #show Wmo.Stratus;;
-# module Stratus : sig val nimbus : string end
+module Stratus : sig val nimbus : string end
 
 # #show Wmo__Cumulus;;
 module Wmo__Cumulus : sig val nimbus : string val altus : string end
 
 # #show Wmo__Stratus;;
-# module Stratus : sig val nimbus : string end
+module Wmo__Stratus : sig val nimbus : string end
 ```
 
 Five modules are defined. `Wmo` is the wrapper module having `Cumulus` and
@@ -368,6 +402,7 @@ The wrapper `Wmo` can be written manually. This one illustrates how a wrapped
 submodule's interface can be restrained.
 
 **`lib/wmo.ml`**
+<!-- $MDX file=examples/dune/7-restrained/lib/wmo.ml -->
 ```ocaml
 module Cumulus : sig val nimbus : string end = Cumulus
 module Stratus = Stratus
@@ -375,6 +410,9 @@ module Stratus = Stratus
 
 Here is what it looks like in `dune utop`:
 
+<!-- Not run: the test process has the previous step's wmo library loaded,
+     and OCaml cannot load two different wmo libraries in one process. -->
+<!-- $MDX skip -->
 ```ocaml
 # #show Wmo.Cumulus;;
 module Cumulus : sig val nimbus : string end
@@ -386,7 +424,8 @@ module Wmo__Cumulus : sig val nimbus : string val altus : string end
 Wrapping can be disabled in Dune's configuration.
 
 **`lib/dune`**
-```ocaml
+<!-- $MDX file=examples/dune/8-unwrapped-utop/lib/dune -->
+```lisp
 (library (name wmo) (wrapped false) (modules cumulus stratus))
 ```
 
@@ -394,6 +433,7 @@ In that case, the “library” only contains the modules `Cumulus` and `Stratus
 bundled together, side by side. Check the following in `dune utop`, twice. Once
 with file `lib/wmo.ml` unchanged, and a second time after deleting it.
 
+<!-- $MDX env=dune-unwrapped -->
 ```ocaml
 # #show Cumulus;;
 module Cumulus : sig val nimbus : string val altus : string end
