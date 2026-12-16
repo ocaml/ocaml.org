@@ -70,6 +70,9 @@ ocamlbuild, or using -package str for ocamlfind).
 
 Error: Reference to undefined compilation unit `Str'
 Hint: This means that the interface of a module is loaded, but its implementation is not.
+      Found <switch>/lib/ocaml/str/str.cma
+      in the load paths. Did you mean to load it using #load "str.cma"
+      or by passing it as an argument to the toplevel?
 
 # #require "str";;
 

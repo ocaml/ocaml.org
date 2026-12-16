@@ -305,6 +305,8 @@ Take for example this list of tuples of names and favorite emojis:
   "✨", "Louis";
 ]
 ;;
+val people : (string * string) list =
+  [("🐫", "Sabine"); ("🚀", "Xavier"); ("✨", "Louis")]
 ```
 
 If we wanted to do something with any of these elements, we'd need to split the tuple, and call a function:
@@ -313,10 +315,13 @@ If we wanted to do something with any of these elements, we'd need to split the 
 # let greet emoji name =
   Printf.printf "Glad to see you like %s, %s!\n" emoji name
 ;;
+val greet : string -> string -> unit = <fun>
 
 # let emoji, name = List.hd people in
 greet emoji name
 ;;
+Glad to see you like 🐫, Sabine!
+- : unit = ()
 ```
 
 But we can also uncurry our `greet` function to operate over the entire tuple!
@@ -324,6 +329,8 @@ But we can also uncurry our `greet` function to operate over the entire tuple!
 ```ocaml
 # uncurry greet (List.hd people)
 ;;
+Glad to see you like 🐫, Sabine!
+- : unit = ()
 ```
 
 #### Currying
@@ -341,15 +348,15 @@ Here's our helper:
 ```ocaml
 (* [curry] takes a function that takes all arguments at once,
    and returns a function that is curried. *)
-let curry f x y = f (x, y)
-;;
+# let curry f x y = f (x, y);;
+val curry : ('a * 'b -> 'c) -> 'a -> 'b -> 'c = <fun>
 ```
 
 If we wanted to write `curry` for more arguments, we'd just make a new `curry3` or `curry4` or even `curry5` function that would work exactly the same:
 
 ```ocaml
-let curry4 f w x y z = f (w, x, y, z)
-;;
+# let curry4 f w x y z = f (w, x, y, z);;
+val curry4 : ('a * 'b * 'c * 'd -> 'e) -> 'a -> 'b -> 'c -> 'd -> 'e = <fun>
 ```
 
 Currying can be very useful when you're dealing with lists (which we do a lot in OCaml) and when the list has a single value, but your function takes more than one.

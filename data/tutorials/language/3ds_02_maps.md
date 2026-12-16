@@ -33,7 +33,6 @@ the maps, and a function for comparing them.
 
 ```ocaml
 # module StringMap = Map.Make(String);;
-
 module StringMap :
   sig
     type key = String.t
@@ -189,7 +188,7 @@ val updated_lucky_numbers : int StringMap.t = <abstr>
 - : int option = Some 99
 ```
 
-You should experiment with different update functions; several behaviors are possible.
+You should experiment with different update functions; several behaviours are possible.
 
 ## Checking if a Key is Contained in a Map
 
@@ -209,7 +208,7 @@ function deciding how to handle entries with identical keys, and it returns a ne
 
 ```ocaml
 # StringMap.union;;
-- : (string -> 'a -> 'a -> 'a option) ->
+- : (StringMap.key -> 'a -> 'a -> 'a option) ->
     'a StringMap.t -> 'a StringMap.t -> 'a StringMap.t
 = <fun>
 ```
@@ -329,14 +328,13 @@ module IstringMap :
     type key = Istring.t
     type 'a t = 'a Map.Make(Istring).t
     val empty : 'a t
-    val is_empty : 'a t -> bool
-    val mem : key -> 'a t -> bool
     val add : key -> 'a -> 'a t -> 'a t
+    val add_to_list : key -> 'a -> 'a list t -> 'a list t
     val update : key -> ('a option -> 'a option) -> 'a t -> 'a t
     val singleton : key -> 'a -> 'a t
     val remove : key -> 'a t -> 'a t
     (* ... *)
-end
+  end
 
 # let lucky_int_numbers = IstringMap.of_seq @@ List.to_seq [
     ("leostera", 2112);
