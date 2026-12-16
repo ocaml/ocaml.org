@@ -13,7 +13,7 @@ Opam is a package manager for OCaml that facilitates the installation and manage
 The `opam env` command is used to set environment variables for a specific opam switch. This method is useful for configuring your shell environment to work with a particular opam switch.
 
 Usage:
-```bash
+```shell
 eval "$(opam env)"
 ```
 
@@ -24,13 +24,13 @@ This command evaluates the output of opam env and sets the necessary environment
 The opam exec command allows you to run a command in the context of a specific opam switch without modifying your shell environment.
 
 Usage:
-```bash
+```shell
 opam exec -- <command>
 ```
 Replace `<command>` with the actual command you want to run. This ensures that the command is executed within the opam switch's environment.
 
 Example:
-```bash
+```shell
 opam exec -- ocaml
 ```
 
@@ -47,7 +47,7 @@ This will launch the version of the OCaml REPL within the context of the current
 1. Setup `direnv` integration
 
    Add the following line to your shell profile (e.g., `~/.bashrc` or `~/.zshrc`):
-   ```bash
+   ```shell
    eval "$(direnv hook <shell>)"
    ```
    Replace `<shell>` with your actual shell type (`bash`, `zsh`, `fish`, etc.).
@@ -55,14 +55,14 @@ This will launch the version of the OCaml REPL within the context of the current
 1. Configure opam with `direnv`
 
    In your OCaml project directory, create a file named `.envrc` and add the following line to automatically load the opam environment:
-   ```bash
+   ```shell
    eval $(opam env)
    ```
 
 1. Allow `direnv`
 
    Navigate to your project directory and run the following command to allow `direnv` to load the environment:
-   ```bash
+   ```shell
    direnv allow
    ```
 
@@ -75,7 +75,7 @@ This will launch the version of the OCaml REPL within the context of the current
 1. Example
 
    Suppose you have an OCaml project in directory `disco` and a local opam switch is associated with it, and a `.envrc` file in that directory containing the following:
-   ```bash
+   ```shell
    eval $(opam env)
    ```
    After running `direnv allow`, `direnv` will handle the opam switch activation for you.
