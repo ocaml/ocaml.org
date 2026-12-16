@@ -76,6 +76,7 @@ We can instruct the GC to print out debugging messages when one of
 several events happen (e.g., on every major collection). Try adding the
 following code to the example above near the beginning:
 
+<!-- Would turn on GC messages, printed at every major collection, for the rest of the file. -->
 <!-- $MDX skip -->
 ```ocaml
 # Gc.set {(Gc.get ()) with Gc.verbose = 0x01}
@@ -115,6 +116,7 @@ when we hold copies of them in memory.
 The *public* interface to our "in-memory object database cache" is going
 to be just two functions:
 
+<!-- Signature excerpt: `val` declarations are only allowed in signatures. -->
 <!-- $MDX skip -->
 ```ocaml
 type record = {mutable name : string; mutable address : string}
@@ -136,7 +138,6 @@ OCaml doesn't currently run finalisers at exit. However you can easily
 force it to by adding the following command to your code. This command
 causes a full major GC cycle on exit:
 
-<!-- $MDX skip -->
 ```ocaml
 at_exit Gc.full_major
 ```
@@ -266,8 +267,7 @@ Finally, we have some test code. I won't reproduce the test code here, but you
 can download the complete program and test code
 [objcache.ml](/media/tutorials/objcache.ml) and compile it with:
 
-<!-- $MDX skip -->
-```sh
+```shell
 ocamlc unix.cma objcache.ml -o objcache
 ```
 

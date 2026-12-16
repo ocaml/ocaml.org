@@ -35,6 +35,7 @@ be finite or infinite.
 
 The goal of this exercise is to define a type `'a stream` which only contains
 infinite sequences. Using this type, define the following functions:
+<!-- Signature excerpt: `val` declarations are only allowed in signatures, and `'a stream` is the type the reader is asked to define. -->
 <!-- $MDX skip -->
 ```ocaml
 val hd : 'a stream -> 'a

@@ -47,6 +47,7 @@ val lotto_select : int -> int -> int list = <fun>
 Draw N different random numbers from the set `1..M`.
 
 The selected numbers shall be returned in a list.
+<!-- Random draw: the page shows one sample, and mdx's default seed gives a different list. -->
 <!-- $MDX skip -->
 ```ocaml
 # lotto_select 6 49;;

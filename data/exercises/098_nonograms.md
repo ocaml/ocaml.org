@@ -21,6 +21,7 @@ You may want to look at
 [more efficient algorithms](http://link.springer.com/article/10.1007%2Fs10489-009-0200-0)
 and implement them so you can solve the following within reasonable time:
 
+<!-- `solve` is not defined on this page: the solution shows only the `element` type. -->
 <!-- $MDX skip -->
 ```ocaml
   solve [[14]; [1; 1]; [7; 1]; [3; 3]; [2; 3; 2];
@@ -69,6 +70,7 @@ lengths of the rows and columns, top-to-bottom and left-to-right,
 respectively. Published puzzles are larger than this example, e.g.
 25×20, and apparently always have unique solutions.
 
+<!-- `solve` is not defined on this page: the solution shows only the `element` type. -->
 <!-- $MDX skip -->
 ```ocaml
 # solve [[3]; [2; 1]; [3; 2]; [2; 2]; [6]; [1; 5]; [6]; [1]; [2]]

@@ -388,6 +388,7 @@ and print_lambda = function
 
 In Caml Light, replace the first line by:
 
+<!-- Caml Light syntax: OCaml rejects the `#open "format"` directive with a syntax error. -->
 <!-- $MDX skip -->
 ```ocaml
 #open "format";;
