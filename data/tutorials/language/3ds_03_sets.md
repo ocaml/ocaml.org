@@ -18,7 +18,7 @@ If you need to work with string sets, you must invoke `Set.Make(String)`. That r
 # module StringSet = Set.Make(String);;
 module StringSet :
   sig
-    type elt = string
+    type elt = String.t
     type t = Set.Make(String).t
     val empty : t
     val add : elt -> t -> t
@@ -33,7 +33,7 @@ module StringSet :
 After naming the newly-created module `StringSet`, OCaml's toplevel displays the module's signature. Since it contains a large number of functions, the output copied here is shortened for brevity (`...`).
 
 This module also defines two types:
-- `type elt = string` for the elements, and
+- `type elt = String.t` for the elements, which is `string`, and
 - `type t = Set.Make(String).t` for the sets.
 
 ## Creating a Set
@@ -45,7 +45,7 @@ This module also defines two types:
 - : StringSet.t = <abstr>
 
 # StringSet.empty |> StringSet.to_list;;
-- : string list = []
+- : StringSet.elt list = []
 ```
 
 For `StringSet.empty`, you can see that the OCaml toplevel displays the placeholder `<abstr>` instead of the actual value. However, converting the string set to a list using `StringSet.to_list` results in an empty list.
@@ -59,7 +59,7 @@ For `StringSet.empty`, you can see that the OCaml toplevel displays the placehol
 - : StringSet.t = <abstr>
 
 # StringSet.(singleton "hello" |> to_list);;
-- : string list = ["hello"]
+- : StringSet.elt list = ["hello"]
 ```
 
 1. Converting a list into a set using `StringSet.of_list`:
@@ -69,7 +69,7 @@ For `StringSet.empty`, you can see that the OCaml toplevel displays the placehol
 - : StringSet.t = <abstr>
 
 # StringSet.(of_list ["hello"; "hi"] |> to_list);;
-- : string list = ["hello"; "hi"]
+- : StringSet.elt list = ["hello"; "hi"]
 ```
 
 There's another relevant function `StringSet.of_seq: string Seq.t -> StringSet.t` that creates a set from a [sequence](/doc/sequences).
@@ -80,17 +80,17 @@ Let's look at a few functions for working with sets using these two sets.
 
 ```ocaml
 # let first_set = ["hello"; "hi"] |> StringSet.of_list;;
-- : val first_set : StringSet.t = <abstr>
+val first_set : StringSet.t = <abstr>
 
 # let second_set = ["good morning"; "hi"] |> StringSet.of_list;;
-- : val second_set : StringSet.t = <abstr>
+val second_set : StringSet.t = <abstr>
 ```
 
 ### Adding an Element to a Set
 
 ```ocaml
 # StringSet.(first_set |> add "good morning" |> to_list);;
-- : string list = ["good morning"; "hello"; "hi"]
+- : StringSet.elt list = ["good morning"; "hello"; "hi"]
 ```
 
 The function `StringSet.add` with type `string -> StringSet.t -> StringSet.t` takes both a string and a string set. It returns a new string set. Sets created with the `Set.Make` functor in OCaml are immutable, so every time you add or remove an element from a set, a new set is created. The old value is unchanged.
@@ -99,7 +99,7 @@ The function `StringSet.add` with type `string -> StringSet.t -> StringSet.t` ta
 
 ```ocaml
 # StringSet.(first_set |> remove "hello" |> to_list);;
-- : string list = ["hi"]
+- : StringSet.elt list = ["hi"]
 ```
 
 The function `StringSet.remove` with type `string -> StringSet.t -> StringSet.t` takes both a string and a string set. It returns a new string set without the given string.
@@ -108,7 +108,7 @@ The function `StringSet.remove` with type `string -> StringSet.t -> StringSet.t`
 
 ```ocaml
 # StringSet.(union first_set second_set |> to_list);;
-- : string list = ["good morning"; "hello"; "hi"]
+- : StringSet.elt list = ["good morning"; "hello"; "hi"]
 ```
 
 With the function `StringSet.union`, we can compute the union of two sets.
@@ -117,7 +117,7 @@ With the function `StringSet.union`, we can compute the union of two sets.
 
 ```ocaml
 # StringSet.(inter first_set second_set |> to_list);;
-- : string list = ["hi"]
+- : StringSet.elt list = ["hi"]
 ```
 
 With the function `StringSet.inter`, we can compute the intersection of two sets.
@@ -126,7 +126,7 @@ With the function `StringSet.inter`, we can compute the intersection of two sets
 
 ```ocaml
 # StringSet.(diff first_set second_set |> to_list);;
-- : string list = ["hello"]
+- : StringSet.elt list = ["hello"]
 ```
 
 With the function `StringSet.diff`, we can remove the elements of the second set from the first set.
@@ -138,7 +138,7 @@ With the function `StringSet.diff`, we can remove the elements of the second set
   |> StringSet.of_list
   |> StringSet.filter (fun str -> String.length str <= 5)
   |> StringSet.to_list;;
-- : string list = ["hello"; "hi"]
+- : StringSet.elt list = ["hello"; "hi"]
 ```
 
 The function `StringSet.filter` of type `(string -> bool) -> StringSet.t -> StringSet.t` creates a new set by keeping the elements that satisfy a predicate from an existing set.
@@ -172,18 +172,10 @@ comparison instead of the case-sensitive comparison provided by `String.compare`
 We can accomplish this by passing an ad-hoc module to the `Set.Make` function:
 
 ```ocaml
-# module CISS = Set.Make(struct
+module CISS = Set.Make(struct
   type t = string
   let compare a b = compare (String.lowercase_ascii a) (String.lowercase_ascii b)
-end);;
-- : sig
-    type elt = string
-    type t
-    val empty : t
-    val is_empty : t -> bool
-    val mem : elt -> t -> bool
-    val add : elt -> t -> t
-(...)
+end)
 ```
 
 We name the resulting module `CISS` (short for "Case Insensitive String Set").
@@ -192,7 +184,7 @@ You can see that this module has the intended behaviour:
 
 ```ocaml
 # CISS.singleton "hello" |> CISS.add "HELLO" |> CISS.to_list;;
-- : string list = ["hello"]
+- : CISS.elt list = ["hello"]
 ```
 
 The value `"HELLO"` is not added to the set because it is considered equal to the value `"hello"`, which is already contained in the set.
@@ -202,8 +194,10 @@ You can use any type for elements, as long as you define a meaningful `compare` 
 ```ocaml
 # type color = Red | Green | Blue;;
 type color = Red | Green | Blue
+```
 
-# module SC = Set.Make(struct
+```ocaml
+module SC = Set.Make(struct
   type t = color
   let compare a b =
     match a, b with
@@ -216,8 +210,7 @@ type color = Red | Green | Blue
     | (Blue, Red) -> -1
     | (Blue, Green) -> -1
     | (Blue, Blue) -> 0
-end);;
-...
+end)
 ```
 
 ## Conclusion

@@ -100,7 +100,7 @@ Any field in a record can be tagged using the `mutable` keyword. Such a field ca
   title : string;
   author : string;
   mutable stock : int;
-};;
+  };;
 type book = {
   series : string;
   volume : int;
@@ -138,7 +138,7 @@ When the bookshop receives a delivery of 10 of these books, we update the mutabl
 # vol_7;;
 - : book =
 {series = "Murderbot Diaries"; volume = 7; title = "System Collapse";
- author = "Martha Wells"; stock = 10 }
+ author = "Martha Wells"; stock = 10}
 ```
 
 Mutable record fields are updated using the left arrow symbol `<-`. In the expression `vol_7.stock <- vol_7.stock + 10`, the meaning of `vol_7.stock` depends on its context:
@@ -358,7 +358,9 @@ This is arguably convoluted and does not work:
 
 ```ocaml
 # let f r = r := incr r; 2 * !r;;
-Error: This expression has type unit but an expression was expected of type int
+Line 1, characters 15-21:
+Error: This expression has type unit but an expression was expected of type
+         int
 ```
 
 But here is how it can be made to work:
@@ -453,6 +455,7 @@ Here is an error you might encounter:
     print_endline "C"
   else
     print_endline "B";;
+Line 4, characters 2-6:
 Error: Syntax error
 ```
 
@@ -490,6 +493,7 @@ val j : int array = [|2; 3; 4; 5; 6; 7; 8|]
 # for i = Array.length j - 1 downto 0 do 0 done;;
 Line 1, characters 39-40:
 Warning 10 [non-unit-statement]: this expression should have type unit.
+
 - : unit = ()
 ```
 
@@ -544,6 +548,8 @@ Throwing the `Exit` exception is a recommended way to immediately exit from a lo
 
 The following example uses the `get_char` function we defined earlier (in the section [Example: `get_char` Function](#example-get_char-function)).
 
+<!-- Reads keystrokes from the terminal, which the test harness does not provide. -->
+<!-- $MDX skip -->
 ```ocaml
 # try
     print_endline "Press Escape to exit";
@@ -640,7 +646,7 @@ val remove_char : 'a list -> string * 'a list = <fun>
 
 # let state_to_string state =
     List.(state |> rev |> to_seq |> String.of_seq);;
-val state_to_string : char list -> string = <fun>
+val state_to_string : char list -> String.t = <fun>
 
 # let rec loop state =
     let c = get_char () in
@@ -654,7 +660,11 @@ val state_to_string : char list -> string = <fun>
     flush stdout;
     loop state;;
 val loop : char list ref -> 'a = <fun>
+```
 
+<!-- Reads keystrokes from the terminal, which the test harness does not provide. -->
+<!-- $MDX skip -->
+```ocaml
 # let state = ref [] in try loop state with Exit -> state_to_string !state;;
 ```
 
@@ -679,12 +689,13 @@ Let's imagine you store angles as fractions of the circle in 8-bit unsigned inte
 val char_cos : char -> float = <fun>
 ```
 
-However, it is possible to make a faster implementation by precomputing all the possible values in advance. There are only 256 of them, which you'll see listed after the first result below:
+However, it is possible to make a faster implementation by precomputing all the possible values in advance. There are only 256 of them:
 
 ```ocaml
-# let char_cos_tab = Array.init 256 (fun i -> i |> char_of_int |> char_cos);;
-val char_cos_tab : float array =
+let char_cos_tab = Array.init 256 (fun i -> i |> char_of_int |> char_cos)
+```
 
+```ocaml
 # let char_cos c = char_cos_tab.(int_of_char c);;
 val char_cos : char -> float = <fun>
 ```
@@ -753,6 +764,7 @@ Here's an example of bad code:
       end
     done;
     (Array.truncate k_len k, Array.truncate m_len m);;
+Line 14, characters 5-19:
 Error: Unbound value Array.truncate
 ```
 
@@ -788,6 +800,7 @@ Consider this code:
       if Array.length a > 1000000 then Analytics.collect "Array.copy" a;
       copy a
     end;;
+Line 4, characters 39-48:
 Error: Unbound module Analytics
 ```
 
@@ -803,6 +816,8 @@ If you're writing functions with non-obvious side effects, don't shadow existing
 
 Consider the following code:
 
+<!-- mdx would print the output, which has no final newline, on a line of its own, where the toplevel prints it before `val s` on the same line. -->
+<!-- $MDX skip -->
 ```ocaml
 # let id_print s = print_string (s ^ " "); s;;
 val id_print : string -> string = <fun>
@@ -812,7 +827,7 @@ val id_print : string -> string = <fun>
       (id_print "Monday")
       (id_print "Tuesday")
       (id_print "Wednesday");;
-Wednesday Tuesday Monday val s : string = "Monday Tuesday Wednesday "
+Wednesday Tuesday Monday val s : string = "Monday Tuesday Wednesday"
 ```
 
 The function `id_print` returns its input unchanged. However, it has a side effect: it first prints the string it receives as an argument.
