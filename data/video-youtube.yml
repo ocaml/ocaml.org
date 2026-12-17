@@ -1,3 +1,69 @@
+- title: "Design FPGA hardware in OCaml: HardCaml workshop \xB7 FUN OCaml 2027"
+  url: https://www.youtube.com/watch/-2aBgsoinyM?version=3
+  thumbnail: https://i2.ytimg.com/vi/-2aBgsoinyM/hqdefault.jpg
+  description: "Can you design hardware in OCaml? Yes, with HardCaml. In this hands-on
+    workshop you build an LED blinker, a UART echo and a PWM dimmer, simulate them,
+    generate Verilog and run them on a real iCE40 FPGA with the open-source IceStorm
+    toolchain. No FPGA or Verilog experience needed.\nAyush Shukla runs the workshop
+    \"HardCaml Ain't Hard\" at FUN OCaml 2027.\n\nFUN OCaml 2027 is the OCaml conference
+    in Bengaluru, India: MLR Convention Centre, January 25\u201326, 2027. Day 1: keynote
+    and talks, live-streamed. Day 2: hands-on workshops.\nDetails: https://fun-ocaml.com/2027/hardcaml-workshop/\nRegister
+    (\u20B91,000, food & drinks included): https://fun-ocaml.com\n\n#OCaml #FPGA #HardCaml
+    #Shorts"
+  published: 2026-12-17T04:30:50+00:00
+  author_name: FUN OCaml
+  author_uri: https://www.youtube.com/channel/UC3TI-fmhJ_g3_n9fHaXGZKA
+  source_link: https://www.youtube.com/feeds/videos.xml?channel_id=UC3TI-fmhJ_g3_n9fHaXGZKA
+  source_title: FUN OCaml
+- title: "Cross-compile OCaml with Zig: no Docker, no sysroots \xB7 FUN OCaml 2027"
+  url: https://www.youtube.com/watch/a1aWHONzZ_c?version=3
+  thumbnail: https://i2.ytimg.com/vi/a1aWHONzZ_c/hqdefault.jpg
+  description: "How do you cross-compile OCaml? ZCaml pairs the OCaml compiler with
+    Zig's toolchain (zig cc) to build one OCaml CLI for x86-64 and AArch64 Linux,
+    without Docker or custom sysroots.\nShreyas Mididoddi presents \"ZCaml My Caml:
+    Everything Everywhere All at Once\" at FUN OCaml 2027.\n\nFUN OCaml 2027 is the
+    OCaml conference in Bengaluru, India: MLR Convention Centre, January 25\u201326,
+    2027. Day 1: keynote and talks, live-streamed. Day 2: hands-on workshops.\nDetails:
+    https://fun-ocaml.com/2027/zcaml/\nRegister (\u20B91,000, food & drinks included):
+    https://fun-ocaml.com\n\n#OCaml #Zig #CrossCompilation #Shorts"
+  published: 2026-12-16T04:31:11+00:00
+  author_name: FUN OCaml
+  author_uri: https://www.youtube.com/channel/UC3TI-fmhJ_g3_n9fHaXGZKA
+  source_link: https://www.youtube.com/feeds/videos.xml?channel_id=UC3TI-fmhJ_g3_n9fHaXGZKA
+  source_title: FUN OCaml
+- title: "Rebuilding the OCaml ecosystem with coding agents \xB7 FUN OCaml 2027"
+  url: https://www.youtube.com/watch/REGLi4oQQCQ?version=3
+  thumbnail: https://i3.ytimg.com/vi/REGLi4oQQCQ/hqdefault.jpg
+  description: "What happens when you rebuild a programming language's entire ecosystem
+    with AI coding agents? Leandro Ostera did it for OCaml in under 60B tokens, using
+    evals and oracles to turn a crazy idea into a running prototype.\nLeandro Ostera
+    presents \"Making OCaml My Caml in Under 60B Tokens\" at FUN OCaml 2027.\n\nFUN
+    OCaml 2027 is the OCaml conference in Bengaluru, India: MLR Convention Centre,
+    January 25\u201326, 2027. Day 1: keynote and talks, live-streamed. Day 2: hands-on
+    workshops.\nDetails: https://fun-ocaml.com/2027/ocaml-my-caml/\nRegister (\u20B91,000,
+    food & drinks included): https://fun-ocaml.com\n\n#OCaml #AI #CodingAgents #Shorts"
+  published: 2026-12-15T04:30:29+00:00
+  author_name: FUN OCaml
+  author_uri: https://www.youtube.com/channel/UC3TI-fmhJ_g3_n9fHaXGZKA
+  source_link: https://www.youtube.com/feeds/videos.xml?channel_id=UC3TI-fmhJ_g3_n9fHaXGZKA
+  source_title: FUN OCaml
+- title: "Running a startup on OCaml and a $3.50/month server \xB7 FUN OCaml 2027"
+  url: https://www.youtube.com/watch/DCtgvZmdH6M?version=3
+  thumbnail: https://i1.ytimg.com/vi/DCtgvZmdH6M/hqdefault.jpg
+  description: "Can a startup run in production on OCaml? Chaufr, a ride and chauffeur
+    marketplace in Lagos, runs entirely on OCaml on one $3.50-a-month server: 42-second
+    deploys of a 16 MB binary, no containers.\nChukwuma Akunyili presents \"Chaufr:
+    Running a Lagos Startup on OCaml and a $3.50/Month Server\" at FUN OCaml 2027.\n\nFUN
+    OCaml 2027 is the OCaml conference in Bengaluru, India: MLR Convention Centre,
+    January 25\u201326, 2027. Day 1: keynote and talks, live-streamed. Day 2: hands-on
+    workshops.\nDetails: https://fun-ocaml.com/2027/chaufr/\nRegister (\u20B91,000,
+    food & drinks included): https://fun-ocaml.com\n\n#OCaml #Startup #FunctionalProgramming
+    #Shorts"
+  published: 2026-12-14T04:30:42+00:00
+  author_name: FUN OCaml
+  author_uri: https://www.youtube.com/channel/UC3TI-fmhJ_g3_n9fHaXGZKA
+  source_link: https://www.youtube.com/feeds/videos.xml?channel_id=UC3TI-fmhJ_g3_n9fHaXGZKA
+  source_title: FUN OCaml
 - title: "Compiling OxCaml to LLVM through MLIR \xB7 FUN OCaml 2027"
   url: https://www.youtube.com/watch/aQ27kHpNGd4?version=3
   thumbnail: https://i2.ytimg.com/vi/aQ27kHpNGd4/hqdefault.jpg
