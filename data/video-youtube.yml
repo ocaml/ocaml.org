@@ -1,3 +1,20 @@
+- title: "YOCaml: an OCaml static site generator, hands-on \xB7 FUN OCaml 2027"
+  url: https://www.youtube.com/watch/CEpzF8ua0rw?version=3
+  thumbnail: https://i4.ytimg.com/vi/CEpzF8ua0rw/hqdefault.jpg
+  description: "How do you build a blog in OCaml? With YOCaml, a static site generator
+    popular in the OCaml community. In this hands-on workshop you set up the project,
+    use existing data models, create your own, and leave with a blog that is easy
+    to host.\nXavier Van de Woestyne runs the workshop \"Your OCaml's Blog Using YOCaml\"
+    at FUN OCaml 2027.\n\nFUN OCaml 2027 is the OCaml conference in Bengaluru, India:
+    MLR Convention Centre, January 25\u201326, 2027. Day 1: keynote and talks, live-streamed.
+    Day 2: hands-on workshops.\nDetails: https://fun-ocaml.com/2027/yocaml-workshop/\nRegister
+    (\u20B91,000, food & drinks included): https://fun-ocaml.com\n\n#OCaml #StaticSiteGenerator
+    #YOCaml #Shorts"
+  published: 2026-12-18T04:30:41+00:00
+  author_name: FUN OCaml
+  author_uri: https://www.youtube.com/channel/UC3TI-fmhJ_g3_n9fHaXGZKA
+  source_link: https://www.youtube.com/feeds/videos.xml?channel_id=UC3TI-fmhJ_g3_n9fHaXGZKA
+  source_title: FUN OCaml
 - title: "Design FPGA hardware in OCaml: HardCaml workshop \xB7 FUN OCaml 2027"
   url: https://www.youtube.com/watch/-2aBgsoinyM?version=3
   thumbnail: https://i2.ytimg.com/vi/-2aBgsoinyM/hqdefault.jpg
