@@ -1,3 +1,55 @@
+- title: "60 billion tokens: an AI-rewritten OCaml ecosystem \xB7 FUN OCaml 2027"
+  url: https://www.youtube.com/watch/p7ktSVxGrww?version=3
+  thumbnail: https://i1.ytimg.com/vi/p7ktSVxGrww/hqdefault.jpg
+  description: "What happens when you rebuild a programming language's entire ecosystem
+    with AI coding agents? Leandro Ostera did it for OCaml in under 60B tokens, using
+    evals and oracles to turn a crazy idea into a running prototype.\nLeandro Ostera
+    presents \"Making OCaml My Caml in Under 60B Tokens\" at FUN OCaml 2027.\n\nFUN
+    OCaml 2027 is the OCaml conference in Bengaluru, India: MLR Convention Centre,
+    January 25\u201326, 2027. Day 1: keynote and talks, live-streamed. Day 2: hands-on
+    workshops.\nDetails: https://fun-ocaml.com/2027/ocaml-my-caml/\nRegister (\u20B91,000,
+    food & drinks included): https://fun-ocaml.com\n\n#OCaml #AI #CodingAgents #Shorts"
+  published: 2026-12-21T04:30:35+00:00
+  author_name: FUN OCaml
+  author_uri: https://www.youtube.com/channel/UC3TI-fmhJ_g3_n9fHaXGZKA
+  source_link: https://www.youtube.com/feeds/videos.xml?channel_id=UC3TI-fmhJ_g3_n9fHaXGZKA
+  source_title: FUN OCaml
+- title: "42-second deploys without containers: OCaml in production \xB7 FUN OCaml
+    2027"
+  url: https://www.youtube.com/watch/1V6fZYPIr-U?version=3
+  thumbnail: https://i2.ytimg.com/vi/1V6fZYPIr-U/hqdefault.jpg
+  description: "Can a startup run in production on OCaml? Chaufr, a ride and chauffeur
+    marketplace in Lagos, runs entirely on OCaml on one $3.50-a-month server: 42-second
+    deploys of a 16 MB binary, no containers.\nChukwuma Akunyili presents \"Chaufr:
+    Running a Lagos Startup on OCaml and a $3.50/Month Server\" at FUN OCaml 2027.\n\nFUN
+    OCaml 2027 is the OCaml conference in Bengaluru, India: MLR Convention Centre,
+    January 25\u201326, 2027. Day 1: keynote and talks, live-streamed. Day 2: hands-on
+    workshops.\nDetails: https://fun-ocaml.com/2027/chaufr/\nRegister (\u20B91,000,
+    food & drinks included): https://fun-ocaml.com\n\n#OCaml #Startup #FunctionalProgramming
+    #Shorts"
+  published: 2026-12-20T04:30:45+00:00
+  author_name: FUN OCaml
+  author_uri: https://www.youtube.com/channel/UC3TI-fmhJ_g3_n9fHaXGZKA
+  source_link: https://www.youtube.com/feeds/videos.xml?channel_id=UC3TI-fmhJ_g3_n9fHaXGZKA
+  source_title: FUN OCaml
+- title: "An MLIR backend for OCaml: unboxed floats, vectorization \xB7 FUN OCaml
+    2027"
+  url: https://www.youtube.com/watch/eTH-s-WlGzU?version=3
+  thumbnail: https://i2.ytimg.com/vi/eTH-s-WlGzU/hqdefault.jpg
+  description: "Can OCaml compile through MLIR and LLVM? Moonshot, an experimental
+    fork of OxCaml, translates the typed AST into a custom MLIR dialect and lowers
+    it to LLVM, keeping types, layouts and modes all the way down, for things like
+    unboxed floats and auto-vectorization.\nDeval Gupta and Vishruth Thimmaiah present
+    \"Compiling OxCaml with MLIR\" at FUN OCaml 2027.\n\nFUN OCaml 2027 is the OCaml
+    conference in Bengaluru, India: MLR Convention Centre, January 25\u201326, 2027.
+    Day 1: keynote and talks, live-streamed. Day 2: hands-on workshops.\nDetails:
+    https://fun-ocaml.com/2027/oxcaml-mlir/\nRegister (\u20B91,000, food & drinks
+    included): https://fun-ocaml.com\n\n#OCaml #MLIR #LLVM #Shorts"
+  published: 2026-12-19T04:30:29+00:00
+  author_name: FUN OCaml
+  author_uri: https://www.youtube.com/channel/UC3TI-fmhJ_g3_n9fHaXGZKA
+  source_link: https://www.youtube.com/feeds/videos.xml?channel_id=UC3TI-fmhJ_g3_n9fHaXGZKA
+  source_title: FUN OCaml
 - title: "YOCaml: an OCaml static site generator, hands-on \xB7 FUN OCaml 2027"
   url: https://www.youtube.com/watch/CEpzF8ua0rw?version=3
   thumbnail: https://i4.ytimg.com/vi/CEpzF8ua0rw/hqdefault.jpg
