@@ -321,10 +321,10 @@ So the default is to pin to the base image's current opam-repository tip. Find i
 
 ```bash
 docker run --rm ocaml/opam:debian-13-ocaml-5.5 sh -c 'cd ~/opam-repository && git rev-parse HEAD'    # Dockerfile
-docker run --rm ocaml/opam:debian-13-ocaml-5.5 sh -c 'cd ~/opam-repository && git rev-parse HEAD'    # .devcontainer/Dockerfile
+docker run --rm ocaml/opam:debian-13-ocaml-5.5@sha256:<digest> sh -c 'cd ~/opam-repository && git rev-parse HEAD'    # .devcontainer/Dockerfile
 ```
 
-The two base images can sit at different tips: pick a commit at or below the **older** of the two. Only pin beyond the tip (and add the `git fetch`) if you need a package version newer than the base image snapshot.
+Take `<digest>` from the `FROM` line of `.devcontainer/Dockerfile`: running the tag alone reports the tip of the newest image, not of the pinned one. Both files use the same image name, but the devcontainer's digest is frozen while the production tag moves weekly, so the two base images can sit at different tips: pick a commit at or below the **older** of the two. To move the pin past the devcontainer's tip, bump its digest in the same change. Only pin beyond the tip (and add the `git fetch`) if you need a package version newer than the base image snapshot.
 
 #### Updating the Local Switch
 

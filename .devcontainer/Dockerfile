@@ -11,7 +11,7 @@
 # .devcontainer/tag.sh describe different images over time). Dependabot
 # proposes digest updates; check the pin rule in HACKING.md, "Choosing the Pin
 # Commit", when accepting one.
-FROM ocaml/opam:debian-13-ocaml-5.5@sha256:cdabaccf75f1ebf74d1b5e3f3881140693d834b6f22518dace18fbf1e0307f41
+FROM ocaml/opam:debian-13-ocaml-5.5@sha256:e14c728f9bae325f919f1000c5b9c75e700355e5cf2cb16e2bd52e2592fffb1b
 
 LABEL org.opencontainers.image.source="https://github.com/ocaml/ocaml.org"
 LABEL org.opencontainers.image.description="OCaml.org development environment"
@@ -51,7 +51,7 @@ RUN sudo ln -sf /usr/bin/opam-2.5 /usr/bin/opam && opam init --reinit -ni \
 # the ocaml/opam base image, so `git reset --hard` finds it locally with no
 # network fetch. A commit newer than the base image tip would need `git fetch
 # origin <sha>` before the reset.
-RUN cd ~/opam-repository && git reset --hard ca403de684b07caee6f246b36a2f3a1787d780ac && opam update
+RUN cd ~/opam-repository && git reset --hard 8741c42d861c325d590cd12444fea554e253721d && opam update
 
 # Dev tools. OCamlFormat is pinned (see .ocamlformat) so that installing the
 # project dependencies can't upgrade it along with cmdliner.

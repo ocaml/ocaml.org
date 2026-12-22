@@ -15,7 +15,7 @@ deps: create_switch ## Install development dependencies
 
 .PHONY: create_switch
 create_switch: ## Create switch and pinned opam repo
-	opam switch create . 5.5.2 --no-install --repos pin=git+https://github.com/ocaml/opam-repository#ca403de684b07caee6f246b36a2f3a1787d780ac
+	opam switch create . 5.5.2 --no-install --repos pin=git+https://github.com/ocaml/opam-repository#8741c42d861c325d590cd12444fea554e253721d
 
 .PHONY: switch
 switch: deps ## Create an opam switch and install development dependencies
