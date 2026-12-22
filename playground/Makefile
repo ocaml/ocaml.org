@@ -4,7 +4,7 @@
 COMPILER=5.5.2
 
 # Same opam-repository commit as the server (see the root Makefile).
-OPAM_REPO=git+https://github.com/ocaml/opam-repository\#ca403de684b07caee6f246b36a2f3a1787d780ac
+OPAM_REPO=git+https://github.com/ocaml/opam-repository\#8741c42d861c325d590cd12444fea554e253721d
 
 # The playground has its own local switch, separate from the server's. Name it
 # explicitly: an OPAMSWITCH or OPAM_SWITCH_PREFIX inherited from the
