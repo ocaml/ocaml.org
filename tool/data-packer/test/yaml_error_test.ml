@@ -19,6 +19,13 @@ let yaml_file () =
     "zeroed position dropped" false
     (contains msg "character 0 position 0")
 
+(* A control character is a reader error, not a syntax error: its position is
+   real, and the only clue to where the character is. *)
+let control_character () =
+  let msg = error (U.yaml_of_string "a: b\x07c\n") in
+  has "position kept" msg "position";
+  has "hint" msg U.yaml_hint
+
 let front_matter () =
   let msg =
     error (U.extract_metadata_body "x.md" ("---\n" ^ unclosed ^ "---\nBody\n"))
@@ -38,6 +45,7 @@ let () =
       ( "yaml errors",
         [
           Alcotest.test_case "YAML file" `Quick yaml_file;
+          Alcotest.test_case "control character" `Quick control_character;
           Alcotest.test_case "front matter" `Quick front_matter;
           Alcotest.test_case "valid front matter" `Quick valid;
         ] );

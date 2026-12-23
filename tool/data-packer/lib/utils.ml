@@ -8,8 +8,11 @@ let ( <@> ) = Result.apply
 let yaml_hint =
   "no line number available; locate the error with yamllint, see HACKING.md"
 
-(* The yaml binding always reports "character 0 position 0"
-   (avsm/ocaml-yaml#36): drop that misleading position and add [yaml_hint]. *)
+(* The yaml binding prints libyaml's reader-error fields (problem_value,
+   problem_offset), never the problem mark (avsm/ocaml-yaml#36), so syntax
+   errors all end in "character 0 position 0": drop that and add [yaml_hint].
+   Reader errors, such as a control character, keep their character code and
+   byte offset (counted from after the opening "---" line for front matter). *)
 let yaml_of_string s =
   match Yaml.of_string s with
   | Ok _ as ok -> ok
