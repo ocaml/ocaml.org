@@ -5,6 +5,25 @@ open Import
 let ( let* ) = Result.bind
 let ( <@> ) = Result.apply
 
+let yaml_hint =
+  "no line number available; locate the error with yamllint, see HACKING.md"
+
+(* The yaml binding prints libyaml's reader-error fields (problem_value,
+   problem_offset), never the problem mark (avsm/ocaml-yaml#36), so syntax
+   errors all end in "character 0 position 0": drop that and add [yaml_hint].
+   Reader errors, such as a control character, keep their character code and
+   byte offset (counted from after the opening "---" line for front matter). *)
+let yaml_of_string s =
+  match Yaml.of_string s with
+  | Ok _ as ok -> ok
+  | Error (`Msg msg) ->
+      let msg =
+        match String.cut ~on:" character 0 position 0" msg with
+        | Some (problem, _) -> problem
+        | None -> msg
+      in
+      Error (`Msg (msg ^ " (" ^ yaml_hint ^ ")"))
+
 let extract_metadata_body path s =
   let err =
     `Msg
@@ -22,7 +41,7 @@ let extract_metadata_body path s =
   let* pre, post = cut s in
   let* () = if pre = "" then Ok () else Error err in
   let* yaml, body = cut post in
-  let* yaml = Yaml.of_string yaml in
+  let* yaml = yaml_of_string yaml in
   Ok (yaml, body)
 
 let root_dir = Fpath.(v (Sys.getcwd ()) // v "data")
@@ -113,7 +132,7 @@ let yaml_file filepath_str =
   let* file =
     Option.to_result ~none:(where filepath_str (`Msg "read failed")) file_opt
   in
-  Yaml.of_string file
+  yaml_of_string file
 
 (* Read a JSON Lines file (one compact JSON object per line, blank lines
    ignored) and decode each line with [of_yojson]. Any malformed line fails the
