@@ -116,7 +116,8 @@ let reject t w ~now ~ip =
     Logs.warn (fun m ->
         m
           "MCP rate limit: %s exceeded %d requests / %g s; rejecting until the \
-           window resets in %d s (%d rejected so far)"
+           window resets in %d s; %d requests rejected since startup, all \
+           clients"
           ip t.max_requests t.window_seconds seconds t.rejected));
   `Limited retry_after
 

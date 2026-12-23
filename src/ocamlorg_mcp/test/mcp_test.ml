@@ -212,7 +212,7 @@ let warnings f =
 let rate_limit_warning ip ~retry ~rejected =
   Printf.sprintf
     "MCP rate limit: %s exceeded 1 requests / 60 s; rejecting until the window \
-     resets in %d s (%d rejected so far)"
+     resets in %d s; %d requests rejected since startup, all clients"
     ip retry rejected
 
 (* A bucket logs its first rejection in a window, and no other, so that a client
@@ -251,7 +251,7 @@ let test_rate_limit_response () =
     Rl.middleware ~now:(fun () -> !clock) t (fun _ -> Dream.respond "ok")
   in
   let headers = [ ("X-Forwarded-For", "10.0.0.1, 203.0.113.7") ] in
-  let post () = Dream.test handler (Dream.request ~headers "") in
+  let post () = Dream.test handler (Dream.request ~method_:`POST ~headers "") in
   let (first, second, third), logged =
     warnings (fun () ->
         let first = post () in
