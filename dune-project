@@ -57,7 +57,9 @@
   (timedesc
    (>= 2.0.0))
   yojson
-  lwt
+  ; Upper bound until ocsigen/lwt#1172 is fixed: see UPSTREAM.md.
+  (lwt
+   (< 6.1.3))
   (hilite
    (>= 0.6.0))
   (river

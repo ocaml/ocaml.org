@@ -37,7 +37,7 @@ depends: [
   "opam-format"
   "timedesc" {>= "2.0.0"}
   "yojson"
-  "lwt"
+  "lwt" {< "6.1.3"}
   "hilite" {>= "0.6.0"}
   "river" {>= "0.6"}
   "syndic"
