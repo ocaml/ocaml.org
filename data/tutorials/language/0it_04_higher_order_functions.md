@@ -90,7 +90,7 @@ One way we can avoid having to repeat these lines every time is by writing a fun
 val say_hi_3_times : string -> unit = <fun>
 ```
 
-In this function we can see a few behaviors:
+In this function we can see a few behaviours:
 * It says "hi" to the same name.
 * It repeats it exactly 3 times.
 
@@ -211,7 +211,7 @@ val say_many_hi : int -> string -> unit = <fun>
 val print_big_space : unit -> unit = <fun>
 ```
 
-This is the power of **Higher-Order Functions**. They empower you to create complex behaviors from simpler functions.
+This is the power of **Higher-Order Functions**. They empower you to create complex behaviours from simpler functions.
 
 Here's some other examples from the real world:
 
@@ -296,7 +296,7 @@ val uncurry4 : ('a -> 'b -> 'c -> 'd -> 'e) -> 'a * 'b * 'c * 'd -> 'e = <fun>
 
 Uncurrying can be very useful when you're dealing with lists (which we do a lot in OCaml) and when the list happens to have tuples.
 
-Take for example this list of tuples of names and favorite emojis:
+Take for example this list of tuples of names and favourite emojis:
 
 ```ocaml
 # let people = [
@@ -486,12 +486,12 @@ email
 
 Thanks to OCaml currying functions by default, it is practical to _partially apply_ a function with only some of its arguments, and leave the last one to be passed along in the pipeline.
 
-This is true for functions that have the most important argument in the last position (which we call **t-last**) and for functions that use labeled arguments and allow the most important argument to be passed last by passing all the names arguments first (which we usually call **t-first**).
+This is true for functions that have the most important argument in the last position (which we call **t-last**) and for functions that use labelled arguments and allow the most important argument to be passed last by passing all the named arguments first (which we usually call **t-first**).
 
 **Note**:
 The "t" in "**t-first**" and "**t-last**" stand for "**target argument**", as in "**target argument first**" and "**target argument last**".
 
-These two cases sound very similar, but have a big practical difference when it comes to usability. Let's revisit our example above using labeled argument versions of those functions:
+These two cases sound very similar, but have a big practical difference when it comes to usability. Let's revisit our example above using labelled argument versions of those functions:
 
 ```ocaml
 open StdLabels
@@ -748,7 +748,7 @@ Note that the structure of the tree is preserved, but every time we encounter a 
 
 ### Folding (or reducing)
 
-Sometimes we want to iterate over data and collect the results as we go from element to element. This behavior is called "folding" or "reducing", and it is very useful for summarizing data.
+Sometimes we want to iterate over data and collect the results as we go from element to element. This behaviour is called "folding" or "reducing", and it is very useful for summarising data.
 
 For example, if we have a list of numbers from 1 to 10, we can add them together via a fold:
 
@@ -771,7 +771,7 @@ let rec sum_tree tree =
 ;;
 ```
 
-And if we generalize this to apply any transformation over our tree and reduce it to a single value we will need to replace our `+` function with an argument `fn`:
+And if we generalise this to apply any transformation over our tree and reduce it to a single value we will need to replace our `+` function with an argument `fn`:
 
 ```ocaml
 let rec fold_tree tree fn =
@@ -801,7 +801,7 @@ And voila! Our function now type-checks correctly and we can use it to reduce ou
 
 ### Sorting
 
-Another common behavior usually implemented with higher-order functions is sorting collections.
+Another common behaviour usually implemented with higher-order functions is sorting collections.
 
 Both `Array.sort` and `List.sort` implement an interface where if you pass in a function that knows how to compare 2 elements, they'll adapt the sorting to use this comparison.
 
@@ -910,7 +910,7 @@ let* domain = extract_domain email in
 validate_domain domain
 ```
 
-This has the advantage of making code a lot more readable, without changing the behavior we've come to expect from bind calls.
+This has the advantage of making code a lot more readable, without changing the behaviour we've come to expect from bind calls.
 
 #### Async code
 
