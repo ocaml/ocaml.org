@@ -72,10 +72,24 @@ let set_oom_score_adj n =
   | exception Sys_error e ->
       Logs.warn (fun m -> m "Could not set oom_score_adj to %d: %s" n e)
 
+(* The pull turns off Git's automatic maintenance, which would otherwise run
+   detached and leave a zombie in the server's container. Run it here instead,
+   in the foreground and before [set_oom_score_adj], since it writes to the
+   clone. *)
+let maintenance () =
+  let open Lwt.Syntax in
+  Logs.info (fun m -> m "Opam repo: git maintenance");
+  let t0 = Unix.gettimeofday () in
+  let+ () = Opam_repository.maintenance () in
+  Logs.info (fun m -> m "Git maintenance: %.2fs" (Unix.gettimeofday () -. t0))
+
 let pull () =
+  let open Lwt.Syntax in
   if Opam_repository.exists () then (
     Logs.info (fun m -> m "Opam repo: git pull");
-    Opam_repository.pull ())
+    let* commit = Opam_repository.pull () in
+    let+ () = maintenance () in
+    commit)
   else (
     Logs.info (fun m -> m "Opam repo: git clone");
     Opam_repository.clone ())

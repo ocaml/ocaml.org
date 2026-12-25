@@ -66,10 +66,24 @@ let clone () =
   (match res with Ok () -> () | Error (c, s) -> Process.check_status c s);
   last_commit ()
 
+(* Left to itself, [git pull] starts [git maintenance run --auto] detached. Once
+   [git] exits, that process is re-parented to PID 1, which in the server's
+   container is the server: it does not reap it, so it stays a zombie. Pull
+   without it, and run [maintenance] instead. *)
 let pull () =
   let open Lwt.Syntax in
   let* pul =
-    Process.exec (git_cmd [ "pull"; "-q"; "--ff-only"; "origin"; "master" ])
+    Process.exec
+      (git_cmd
+         [
+           "-c";
+           "maintenance.auto=false";
+           "pull";
+           "-q";
+           "--ff-only";
+           "origin";
+           "master";
+         ])
   in
   (match pul with
   | Ok () -> ()
@@ -82,6 +96,20 @@ let pull () =
          Some functionality might not work properly.\n"
   | Error (c, s) -> Process.check_status c s);
   last_commit ()
+
+(* Without [--detach], Git runs the maintenance in the foreground, so no process
+   outlives it. [--auto] only does work when Git's thresholds say so: most runs
+   return at once. *)
+let maintenance () =
+  let open Lwt.Syntax in
+  let+ res =
+    Process.exec (git_cmd [ "maintenance"; "run"; "--auto"; "--quiet" ])
+  in
+  match res with
+  | Ok () -> ()
+  | Error (c, s) ->
+      Logs.warn (fun m ->
+          m "Git maintenance: %a %a" Process.pp_cmd c Process.pp_status s)
 
 let fold_dir f acc directory =
   match Sys.readdir directory with
