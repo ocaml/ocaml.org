@@ -13,7 +13,8 @@ let no_trailing_slash next_handler request =
 
 let language_manual_version next_handler request =
   let open Data in
-  let init_path = request |> Dream.target |> String.split_on_char '/' in
+  let path, query = request |> Dream.target |> Dream.split_target in
+  let init_path = String.split_on_char '/' path in
   let minor (release : Release.t) = Ocamlorg.Url.minor release.version in
   let release str =
     str |> Release.get_by_version
@@ -57,7 +58,9 @@ let language_manual_version next_handler request =
     | u -> u
   in
   if init_path = path then next_handler request
-  else Dream.redirect request (String.concat "/" path)
+  else
+    let query = if query = "" then "" else "?" ^ query in
+    Dream.redirect request (String.concat "/" path ^ query)
 
 let head handler request =
   match Dream.method_ request with
