@@ -103,6 +103,16 @@ let one_line () =
        cannot be erased.";
       "";
       "val g : ?x:int -> int = <fun>";
+    ];
+  check "columns count bytes"
+    ~removed:[ "Line 1, characters 4-8:" ]
+    ~underlines:[ "\"é\"" ]
+    [
+      "# 1 + \"é\";;";
+      "Line 1, characters 4-8:";
+      "Error: This constant has type string but an expression was expected of \
+       type";
+      "         int";
     ]
 
 let continued () =
@@ -170,6 +180,15 @@ let left_as_text () =
       "# print_endline \"Line 1, characters 0-1:\";;";
       "Line 1, characters 0-1:";
       "- : unit = ()";
+    ];
+  unchanged "continuation line indented by a tab"
+    [
+      "# let f x =";
+      "\tx + \"a\";;";
+      "Line 2, characters 6-9:";
+      "Error: This constant has type string but an expression was expected of \
+       type";
+      "         int";
     ];
   unchanged "two phrases on one line"
     [ "# let a = 1;; y;;"; "Line 1, characters 0-1:"; "Error: Unbound value y" ];

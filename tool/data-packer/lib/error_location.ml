@@ -11,7 +11,9 @@
    A location line stays as text when its phrase has another one (an underline
    could not tell which message it belongs to), when the next line is not an
    error, a warning or an alert, when the phrase holds more than one
-   [;;]-terminated phrase, or when the location is not inside the phrase. *)
+   [;;]-terminated phrase, when the location is not inside the phrase, or when a
+   continuation line of the phrase starts with a tab (mdx turns it into two
+   spaces, so its columns do not match the block). *)
 
 open Cmarkit
 
