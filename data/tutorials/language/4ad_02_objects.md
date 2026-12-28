@@ -67,7 +67,7 @@ make it more specific. So you can't write, for example, `( 1 : float )`:
 
 ```ocaml
 # (1 : float);;
-Line 1, characters 2-3:
+Line 1, characters 1-2:
 Error: This expression has type int but an expression was expected of type
          float
   Hint: Did you mean `1.'?
@@ -193,7 +193,7 @@ of our new `float stack`:
 # s#pop;;
 - : float = 1.
 # s#push "a string";;
-Line 1, characters 8-18:
+Line 1, characters 7-17:
 Error: This expression has type string but an expression was expected of type
          float
 ```
