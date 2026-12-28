@@ -1,11 +1,12 @@
-(* Redirects to the versioned manual ignore the query string and keep it. *)
+(* The legacy-URL redirects of [Middleware.language_manual_version] match on the
+   path only and carry the query string over to the new location. *)
 
 module Web = Ocamlorg_web
 
 let latest = Ocamlorg.Url.minor Data.Release.latest.version
 let lts = Ocamlorg.Url.minor Data.Release.lts.version
 
-(* [None] if the request reaches the router, else the redirect's location. *)
+(* [None] if the request reaches the handler, else the redirect's location. *)
 let location target =
   let handler _ = Dream.empty `OK in
   let response =
@@ -60,6 +61,8 @@ let test_releases () =
       ("/releases/5.2.0.html", "/releases/5.2.0");
       ("/releases/5.2/manual", "/manual/5.2/index.html");
       ("/releases/5.2/api", "/manual/5.2/api/index.html");
+      ("/releases/5.2/notes/Changes", "/manual/5.2/notes/Changes");
+      ("/releases/5.2/refman.html", "/manual/5.2/refman.html");
     ]
 
 let test_no_redirect () =
