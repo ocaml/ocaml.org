@@ -59,13 +59,13 @@ val pi : float = 3.14159
 val tau : float = 6.28318
 
 # let tau = 2 *. pi;;
-Line 1, characters 10-11:
+Line 1, characters 11-12:
 Error: The constant 2 has type int but an expression was expected of type
          float
 Hint: Did you mean 2.?
 
 # let tau = 2 * pi;;
-Line 1, characters 14-16:
+Line 1, characters 15-17:
 Error: The value pi has type float but an expression was expected of type int
 ```
 
@@ -587,7 +587,7 @@ type t = C1 of int * bool | C2 of (int * bool)
 val p : int * bool = (4, false)
 
 # C1 p;;
-Line 1, characters 0-4:
+Line 1, characters 1-5:
 Error: The constructor C1 expects 2 argument(s),
        but is applied here to 1 argument(s)
 

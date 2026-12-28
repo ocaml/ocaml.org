@@ -358,7 +358,7 @@ This is arguably convoluted and does not work:
 
 ```ocaml
 # let f r = r := incr r; 2 * !r;;
-Line 1, characters 15-21:
+Line 1, characters 16-22:
 Error: This expression has type unit but an expression was expected of type
          int
 ```
@@ -455,7 +455,7 @@ Here is an error you might encounter:
     print_endline "C"
   else
     print_endline "B";;
-Line 4, characters 2-6:
+Line 4, characters 3-7:
 Error: Syntax error
 ```
 
@@ -491,7 +491,7 @@ The body of a `for` loop must be an expression of type `unit`:
 val j : int array = [|2; 3; 4; 5; 6; 7; 8|]
 
 # for i = Array.length j - 1 downto 0 do 0 done;;
-Line 1, characters 39-40:
+Line 1, characters 40-41:
 Warning 10 [non-unit-statement]: this expression should have type unit.
 
 - : unit = ()
@@ -764,7 +764,7 @@ Here's an example of bad code:
       end
     done;
     (Array.truncate k_len k, Array.truncate m_len m);;
-Line 14, characters 5-19:
+Line 14, characters 6-20:
 Error: Unbound value Array.truncate
 ```
 
@@ -800,7 +800,7 @@ Consider this code:
       if Array.length a > 1000000 then Analytics.collect "Array.copy" a;
       copy a
     end;;
-Line 4, characters 39-48:
+Line 4, characters 40-49:
 Error: Unbound module Analytics
 ```
 
