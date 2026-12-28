@@ -1,5 +1,18 @@
 .DEFAULT_GOAL := all
 
+# The opam-repository commit the dependencies come from, here and in the
+# playground. Every place that pins it changes with it (see "Managing
+# Dependencies" in HACKING.md).
+OPAM_REPO = git+https://github.com/ocaml/opam-repository\#8741c42d861c325d590cd12444fea554e253721d
+
+# Pinned on its own (see "Before Submitting a PR" in HACKING.md).
+OCAMLFORMAT = 0.29.0
+
+# deps names the local switch explicitly: an OPAMSWITCH inherited from the
+# environment would otherwise select another switch. The build targets leave
+# the choice to opam, since CI runs them on its own switch.
+SWITCH ?= --switch=$(CURDIR)
+
 .PHONY: help
 help: ## Show this help message (list common targets)
 	@awk 'BEGIN {FS = ":.*## "; printf "Run a target with: make <target>\n\nCommon targets:\n"} /^[a-zA-Z_-]+:.*## / {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -8,17 +21,37 @@ help: ## Show this help message (list common targets)
 all: playground-fetch ## Build the project (default target)
 	opam exec -- dune build --root .
 
+# deps stops unless the switch selects pin, before pin_repo moves that global
+# repository. Otherwise, it would install from the switch's own repositories,
+# or, with no switch, clone opam-repository and then fail.
 .PHONY: deps
-deps: create_switch ## Install development dependencies
-	opam install -y ocamlformat=0.29.0 ocaml-lsp-server
-	opam install -y --deps-only --with-test .
+deps: ## Install the development dependencies, or update them to the pin
+	@opam repo list $(SWITCH) --short | grep -qx pin \
+	  || { echo "make deps: no switch here selects the pin repository; run make switch" >&2; exit 1; }
+	$(MAKE) pin_repo
+	opam pin add $(SWITCH) -yn ocamlformat $(OCAMLFORMAT)
+	opam pin add $(SWITCH) -yn ocamlformat-lib $(OCAMLFORMAT)
+	opam install $(SWITCH) -y merlin ocamlformat ocaml-lsp-server utop
+	opam install $(SWITCH) -y --deps-only --with-test .
 
+# release-playground.yml reads the compiler version from the opam switch
+# create line below.
 .PHONY: create_switch
-create_switch: ## Create switch and pinned opam repo
-	opam switch create . 5.5.2 --no-install --repos pin=git+https://github.com/ocaml/opam-repository#8741c42d861c325d590cd12444fea554e253721d
+create_switch: pin_repo ## Create switch and pinned opam repo
+	opam switch create . 5.5.2 --no-install --repos pin
 
 .PHONY: switch
-switch: deps ## Create an opam switch and install development dependencies
+switch: create_switch ## Create an opam switch and install development dependencies
+	$(MAKE) deps
+
+# opam keeps OPAM_REPO as a global repository named pin, which the
+# playground's switch selects too. Add pin, or point it at OPAM_REPO when it
+# points elsewhere: opam then refuses to create a switch with --repos pin=<url>.
+.PHONY: pin_repo
+pin_repo:
+	url=$$(opam repo list --all | awk '$$1 == "pin" { print $$2 }'); \
+	if [ -z "$$url" ]; then opam repo add --dont-select pin '$(OPAM_REPO)'; \
+	elif [ "$$url" != '$(OPAM_REPO)' ]; then opam repo set-url pin '$(OPAM_REPO)'; fi
 
 .PHONY: lock
 lock: ## Generate a lock file
