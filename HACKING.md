@@ -30,19 +30,19 @@ Ensure you have `opam` installed. Opam will manage the OCaml compiler along with
 
 With opam installed, you can now initialise opam with `opam init`. Note that in containers or WSL2, you will have to run `opam init --disable-sandboxing`. Opam might complain about some missing system dependencies like `unzip`, `cc` (a C compiler like `gcc`), etc. Make sure to install these before `opam init`.
 
-Finally from the root of your project, you can setup a [local opam switch](https://opam.ocaml.org/doc/Manual.html#Switches) and install the dependencies. There is a single `make` target to do just that.
+Finally, from the root of the project, set up a [local opam switch](https://opam.ocaml.org/doc/Manual.html#Switches) and install the dependencies into it. This is the recommended setup: the switch lives in `_opam/`, uses the OCaml version and the opam-repository commit pinned in the `Makefile`, and opam selects it automatically for commands run inside the project. There is a single `make` target to do just that.
 
 ```bash
 make switch
 ```
 
-If you don't want a local opam switch and are happy to install everything globally (in the opam sense), then you can just install the dependencies directly.
+Opam will likely ask questions about installing system dependencies. For the project to work, you will have to answer yes to installing these.
+
+`make switch` creates the switch with the opam-repository commit pinned in the `Makefile`, as a Git repository that names no archive mirror, so opam downloads every package source from its upstream host. If that host is down, opam stops with `Bad checksum` or a download error. The following command makes opam try the opam.ocaml.org archive cache first, as CI and the Docker builds do. It is a global opam setting, so it applies to all your switches:
 
 ```bash
-make deps
+opam option --global 'archive-mirrors+="https://opam.ocaml.org/cache"'
 ```
-
-Opam will likely ask questions about installing system dependencies. For the project to work, you will have to answer yes to installing these.
 
 Run `make help` to list the other common `make` targets.
 
@@ -96,7 +96,7 @@ Formatting and linting failures are the most common cause of CI failures. Before
 make fmt
 ```
 
-This formats OCaml code with ocamlformat and auto-promotes the changes. Commit any files it modifies. OCamlFormat is pinned to 0.29.0 (in `.ocamlformat`, `Makefile`, `.devcontainer/Dockerfile`, `.github/workflows/ci.yml`, and `.github/workflows/debug-ci.yml`); with any other version installed, `make fmt` aborts with a version-mismatch error instead of reformatting, so run `make deps` to install the pinned version.
+This formats OCaml code with ocamlformat and auto-promotes the changes. Commit any files it modifies. OCamlFormat is pinned to 0.29.0 (in `.ocamlformat`, `Makefile`, `.devcontainer/Dockerfile`, `.github/workflows/ci.yml`, and `.github/workflows/debug-ci.yml`); with any other version installed, `make fmt` aborts with a version-mismatch error instead of reformatting, so install the pinned version from the project root with `opam install ocamlformat.0.29.0`.
 
 If your PR touches Markdown files, also lint them:
 

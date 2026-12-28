@@ -47,6 +47,14 @@ jobs:
             pin: git+https://github.com/ocaml/opam-repository#8741c42d861c325d590cd12444fea554e253721d
           opam-disable-sandboxing: true
 
+      # The pinned opam-repository is a git URL, which names no archive mirror.
+      # Fetch sources from the opam.ocaml.org cache first, so that a package
+      # host that is down or answers with an error page does not fail the job.
+      # setup-ocaml's own installs (the compiler, dune) run before this step
+      # and still fetch from GitHub.
+      - name: Fetch sources from the opam.ocaml.org cache
+        run: opam option --global 'archive-mirrors=["https://opam.ocaml.org/cache"]'
+
       - name: Install opam dependencies
         run: |
           opam install --deps-only ./playground
