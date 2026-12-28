@@ -1,3 +1,8 @@
 (tests
- (names excerpt_test exercise_test opam_health_test yaml_error_test)
- (libraries alcotest cmarkit data_packer ocamlorg.data_intf))
+ (names
+  error_location_test
+  excerpt_test
+  exercise_test
+  opam_health_test
+  yaml_error_test)
+ (libraries alcotest cmarkit data_packer ocamlorg.data_intf re))

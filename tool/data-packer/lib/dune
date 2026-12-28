@@ -20,6 +20,7 @@
   ; Core utilities
   import
   exn
+  error_location
   markdown
   utils
   slug

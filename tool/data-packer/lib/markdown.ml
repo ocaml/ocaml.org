@@ -73,7 +73,10 @@ module Content = struct
 
   let render ?(syntax_highlighting = false) ?(options = options) doc =
     if syntax_highlighting then
-      Hilite_markdown.transform ~options doc |> Cmarkit_html.of_doc ~safe:false
+      let highlight = Hilite_markdown.transform ~options in
+      Error_location.underline ~highlight doc
+      |> highlight
+      |> Cmarkit_html.of_doc ~safe:false
     else doc |> Cmarkit_html.of_doc ~safe:false
 end
 
