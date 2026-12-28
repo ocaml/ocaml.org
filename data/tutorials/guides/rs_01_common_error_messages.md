@@ -19,7 +19,7 @@ it is used, it is frequent to obtain this kind of message:
 
 ```ocaml
 # 1 + 2.5;;
-Line 1, characters 5-8:
+Line 1, characters 4-7:
 Error: This expression has type float but an expression was expected of type
          int
 ```
@@ -51,7 +51,7 @@ type my_type = A | B
 # let b = B;;
 val b : my_type = B
 # a = b;;
-Line 1, characters 5-6:
+Line 1, characters 4-5:
 Error: This expression has type my_type/1
        but an expression was expected of type my_type/2
        Hint: The type my_type has been defined multiple times in this
@@ -75,9 +75,9 @@ argument. For instance, this is not OK:
 
 ```ocaml
 # let f ?(x = 0) ?(y = 0) = print_int (x + y);;
-Line 1, characters 18-23:
+Line 1, characters 17-18:
 Warning 16 [unerasable-optional-argument]: this optional argument cannot be erased.
-Line 1, characters 9-14:
+Line 1, characters 8-9:
 Warning 16 [unerasable-optional-argument]: this optional argument cannot be erased.
 val f : ?x:int -> ?y:int -> unit = <fun>
 ```
@@ -163,9 +163,9 @@ situation:
   match tup with
   | (y, _) | (_, y) when y = x -> true
   | _ -> false;;
-Line 3, characters 14-20:
+Line 3, characters 13-19:
 Warning 12 [redundant-subpat]: this sub-pattern is unused.
-Line 3, characters 5-20:
+Line 3, characters 4-19:
 Warning 57 [ambiguous-var-in-pattern-guard]: Ambiguous or-pattern variables under guard;
 variable y appears in different places in different or-pattern alternatives.
 Only the first match will be used to evaluate the guard expression.

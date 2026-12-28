@@ -64,7 +64,7 @@ returns `unit`:
 
 ```ocaml
 # for i = 1 to 10 do i done;;
-Line 1, characters 20-21:
+Line 1, characters 19-20:
 Warning 10 [non-unit-statement]: this expression should have type unit.
 - : unit = ()
 ```
@@ -866,7 +866,7 @@ type pair_of_ints = { a : int; b : int; }
 # {a = 3; b = 5};;
 - : pair_of_ints = {a = 3; b = 5}
 # {a = 3};;
-Line 1, characters 1-8:
+Line 1, characters 0-7:
 Error: Some record fields are undefined: b
 ```
 
@@ -928,7 +928,7 @@ let you:
 
 ```ocaml
 # n.name <- "John Smith";;
-Line 1, characters 1-23:
+Line 1, characters 0-22:
 Error: The record field name is not mutable
 ```
 
@@ -1045,7 +1045,7 @@ Hence:
   match n with
   | 0 -> true
   | x -> odd (x - 1);;
-Line 4, characters 10-13:
+Line 4, characters 9-12:
 Error: Unbound value odd
 ```
 
@@ -1059,14 +1059,14 @@ complete we need that function too:
   match n with
   | 0 -> true
   | x -> odd (x - 1);;
-Line 4, characters 10-13:
+Line 4, characters 9-12:
 Error: Unbound value odd
 
 # let rec odd n =
   match n with
   | 0 -> false
   | x -> even (x - 1);;
-Line 4, characters 10-14:
+Line 4, characters 9-13:
 Error: Unbound value even
 ```
 
