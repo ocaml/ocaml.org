@@ -1,7 +1,8 @@
 (* Toplevel error locations rendered as underlines. The sessions are what mdx
    records with OCaml 5.5, except for the locations mdx could not record
    (outside the phrase, past the line, empty, in column 0, after two phrases on
-   one line). mdx records columns one higher than the toplevel prints them
+   one line) and the continuation line indented by a tab, which mdx rewrites
+   with two spaces. mdx records columns one higher than the toplevel prints them
    (realworldocaml/mdx#492). *)
 
 let render md =
@@ -212,6 +213,22 @@ let left_as_text () =
   shown "two phrases on one line"
     ~corrected:[ ("Line 1, characters 1-2:", "Line 1, characters 0-1:") ]
     [ "# let a = 1;; y;;"; "Line 1, characters 1-2:"; "Error: Unbound value y" ];
+  shown "location of a secondary message"
+    ~corrected:
+      [
+        ("Line 1, characters 38-64:", "Line 1, characters 37-63:");
+        ("Line 1, characters 20-31:", "Line 1, characters 19-30:");
+      ]
+    [
+      "# module rec M : sig val x : int end = struct let x = M.x + 1 end;;";
+      "Line 1, characters 38-64:";
+      "Error: Cannot safely evaluate the definition of the following cycle";
+      "       of recursively-defined modules: M -> M.";
+      "       There are no safe modules in this cycle (see manual section \
+       12.2).";
+      "Line 1, characters 20-31:";
+      "  Module M defines an unsafe value, x .";
+    ];
   unchanged "column 0, which mdx never records"
     [ "# y;;"; "Line 1, characters 0-1:"; "Error: Unbound value y" ];
   unchanged "not followed by a message"
@@ -250,6 +267,17 @@ let exceptions () =
       "  Here is an example of a case that is not matched: 1";
       "";
       "Exception: Match_failure (\"//toplevel//\", 1, 9).";
+    ];
+  check "Undefined_recursive_module" ~hidden:[] ~underlines:[]
+    ~corrected:
+      [
+        ( "Exception: Undefined_recursive_module (\"//toplevel//\", 1, 46).",
+          "Exception: Undefined_recursive_module (\"//toplevel//\", 1, 45)." );
+      ]
+    [
+      "# module rec M : sig val f : unit -> int end = struct let g = M.f () \
+       let f () = 1 end;;";
+      "Exception: Undefined_recursive_module (\"//toplevel//\", 1, 46).";
     ];
   unchanged "not a toplevel session"
     [ "assert false"; "Exception: Assert_failure (\"//toplevel//\", 1, 1)." ]

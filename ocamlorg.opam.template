@@ -11,9 +11,10 @@ pin-depends: [
   [ "gluten-lwt.0.5.2" "git+https://github.com/mtelvers/gluten.git#8cbce6d903b3e779b1fc3f505ae8702d858ad3a2" ]
   [ "gluten-lwt-unix.0.5.2" "git+https://github.com/mtelvers/gluten.git#8cbce6d903b3e779b1fc3f505ae8702d858ad3a2" ]
   # ocaml-mdx main, unreleased: 2.7.0 with two fixes so that tested tutorials
-  # show what the OCaml toplevel prints. 2.7.0 adds `type nonrec` and alias
-  # lines to #show, and a blank line after printed output once an error has
-  # been shown (realworldocaml/mdx#429). Error columns stay one too high
+  # show what the OCaml toplevel prints (realworldocaml/mdx#496, #497).
+  # Released mdx prints `type nonrec` and alias lines from its own copy of
+  # #show, and a blank line after printed output once an error has been shown
+  # (realworldocaml/mdx#429). Error columns stay one too high
   # (realworldocaml/mdx#492). See UPSTREAM.md.
   [ "mdx.2.7.0" "git+https://github.com/realworldocaml/mdx.git#fe24a301c1ee578a11d56e717258857711810588" ]
 ]

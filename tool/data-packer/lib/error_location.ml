@@ -240,15 +240,18 @@ let toplevel_exception line =
       | _ -> line)
 
 (* [lines] with the toplevel's columns in its exceptions and in its location
-   lines, a location line being one followed by an error, a warning or an
-   alert. *)
+   lines, a location line being one followed by an error, a warning, an alert,
+   or the indented line of a secondary message, such as a hint. *)
 let toplevel_columns lines =
   let lines = Array.of_list lines in
   let n = Array.length lines in
   List.init n (fun i ->
       match location lines.(i) with
       | Some ((_, _, c1, c2) as l)
-        when i + 1 < n && is_message lines.(i + 1) && c1 >= 1 && c2 >= 1 ->
+        when i + 1 < n
+             && (is_message lines.(i + 1)
+                || String.starts_with ~prefix:"  " lines.(i + 1))
+             && c1 >= 1 && c2 >= 1 ->
           toplevel_location l
       | _ -> toplevel_exception lines.(i))
 
