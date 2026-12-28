@@ -38,6 +38,12 @@ make switch
 
 Opam will likely ask questions about installing system dependencies. For the project to work, you will have to answer yes to installing these.
 
+`make switch` creates the switch with the opam-repository commit pinned in the `Makefile`, as a Git repository that names no archive mirror, so opam downloads every package source from its upstream host. If that host is down, opam stops with `Bad checksum` or a download error. The following command makes opam try the opam.ocaml.org archive cache first, as CI and the Docker builds do. It is a global opam setting, so it applies to all your switches:
+
+```bash
+opam option --global 'archive-mirrors+="https://opam.ocaml.org/cache"'
+```
+
 Run `make help` to list the other common `make` targets.
 
 ### Devcontainer and Cloud Sessions
