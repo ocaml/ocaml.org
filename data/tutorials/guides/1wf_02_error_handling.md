@@ -428,7 +428,7 @@ versa.
 
 ```ocaml
 # 21 + Some 21;;
-Line 1, characters 5-12:
+Line 1, characters 6-13:
 Error: This expression should not be a constructor, the expected type is int
 ```
 
@@ -964,7 +964,7 @@ example:
 
 ```ocaml
 # assert (Sys.os_type = "Win32");;
-Exception: Assert_failure ("//toplevel//", 1, 0).
+Exception: Assert_failure ("//toplevel//", 1, 1).
 ```
 
 Running this on Win32, of course, won't throw an error.

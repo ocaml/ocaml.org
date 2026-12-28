@@ -38,7 +38,7 @@ Labelled arguments are passed using a tilde `~` and can be placed at any positio
 
 ```ocaml
 # ~default:42 |> Option.value None;;
-Line 1, characters 12-14:
+Line 1, characters 13-15:
 Error: Syntax error
 ```
 
@@ -189,7 +189,7 @@ In the first version, the optional separator is the last declared parameter.
 
 ```ocaml
 # let concat_warn ss ?(sep="") = String.concat sep ss;;
-Line 1, characters 21-24:
+Line 1, characters 22-25:
 Warning 16 [unerasable-optional-argument]: this optional argument cannot be erased.
 
 val concat_warn : string list -> ?sep:string -> string = <fun>

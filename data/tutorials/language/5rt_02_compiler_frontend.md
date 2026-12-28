@@ -297,7 +297,7 @@ compiler warning.
   [@@@warning "-non-unit-statement"]
   let b = Sys.get_argv (); ()
   end;;
-Line 4, characters 10-25:
+Line 4, characters 11-26:
 Warning 10 [non-unit-statement]: this expression should have type unit.
 module Abc : sig val a : unit val b : unit end
 ```
@@ -332,7 +332,7 @@ deprecated, the compiler will issue a warning.
 
 ```ocaml env=main
 # let is_pluto_a_planet = Planets.pluto;;
-Line 1, characters 24-31:
+Line 1, characters 25-32:
 Alert deprecated: module Planets
 Sorry, Pluto is no longer a planet. Use the Planets2016 module instead.
 val is_pluto_a_planet : bool = true
@@ -354,7 +354,7 @@ type program_result = Error of string | Exit_code of int
   | Error "It blew up" -> 1
   | Exit_code code -> code
   | Error _ -> 100;;
-Line 2, characters 10-22:
+Line 2, characters 11-23:
 Warning 52 [fragile-literal-pattern]: Code should not depend on the actual values of
 this constructor's arguments. They are only for information
 and may change in future versions. (See manual section 11.5)

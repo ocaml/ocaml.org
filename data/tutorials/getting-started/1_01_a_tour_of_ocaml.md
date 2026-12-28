@@ -151,7 +151,7 @@ Names can be defined locally, within an expression, using the `let … = … in 
 - : int = 2500
 
 # y;;
-Line 1, characters 0-1:
+Line 1, characters 1-2:
 Error: Unbound value y
 ```
 
@@ -356,12 +356,12 @@ OCaml never implicitly converts values from one type to another. It is not possi
 
 ```ocaml
 # 1 + 2.5;;
-Line 1, characters 4-7:
+Line 1, characters 5-8:
 Error: The constant 2.5 has type float but an expression was expected of type
          int
 
 # 1 +. 2.5;;
-Line 1, characters 0-1:
+Line 1, characters 1-2:
 Error: The constant 1 has type int but an expression was expected of type
          float
 Hint: Did you mean 1.?
@@ -510,7 +510,7 @@ Note that OCaml throws a warning when pattern matching does not catch all cases:
 
 ```ocaml
 # fun i -> match i with 0 -> 1;;
-Line 1, characters 9-28:
+Line 1, characters 10-29:
 Warning 8 [partial-match]: this pattern-matching is not exhaustive.
   Here is an example of a case that is not matched: 1
 

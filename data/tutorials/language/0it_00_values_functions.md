@@ -67,7 +67,7 @@ Local definitions bind a name inside an expression:
 - : int = 42
 
 # d;;
-Line 1, characters 0-1:
+Line 1, characters 1-2:
 Error: Unbound value d
 ```
 
@@ -85,10 +85,10 @@ Local definitions can be chained (one after another) or nested (one inside anoth
 - : int = 252
 
 # d;;
-Line 1, characters 0-1:
+Line 1, characters 1-2:
 Error: Unbound value d
 # e;;
-Line 1, characters 0-1:
+Line 1, characters 1-2:
 Error: Unbound value e
 ```
 
@@ -105,10 +105,10 @@ Here is an example of nesting:
 - : int = 210
 
 # d;;
-Line 1, characters 0-1:
+Line 1, characters 1-2:
 Error: Unbound value d
 # e;;
-Line 1, characters 0-1:
+Line 1, characters 1-2:
 Error: Unbound value e
 ```
 Here is how scoping works:
@@ -283,7 +283,7 @@ Notice that `contact` is not available in our top-level scope:
 
 ```ocaml
 # contact;;
-Line 1, characters 0-7:
+Line 1, characters 1-8:
 Error: Unbound value contact
 ```
 
@@ -361,7 +361,7 @@ Here, the global environment is unchanged:
 - : int = 20
 
 # ten;;
-Line 1, characters 0-3:
+Line 1, characters 1-4:
 Error: Unbound value ten
 Hint:   Did you mean tan?
 ```
@@ -545,7 +545,7 @@ A function may be defined locally.
 - : int = 2401
 
 # sq;;
-Line 1, characters 0-2:
+Line 1, characters 1-3:
 Error: Unbound value sq
 ```
 
@@ -726,7 +726,7 @@ With parentheses, it is obvious that a multiple-argument function is a single-pa
 Putting the parentheses the other way does not work:
 ```ocaml
 # let bogus_cat : (string -> string) -> string = sweet_cat;;
-Line 1, characters 47-56:
+Line 1, characters 48-57:
 Error: The value sweet_cat has type string -> string -> string
        but an expression was expected of type (string -> string) -> string
        Type string is not compatible with type string -> string

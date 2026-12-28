@@ -296,7 +296,7 @@ Type `bet` is private. It is not available outside of the implementation where i
 type gimel
 
 # Christos;;
-Line 1, characters 0-8:
+Line 1, characters 1-9:
 Error: Unbound constructor Christos
 
 # #show_val gimel_of_bool;;
@@ -317,7 +317,7 @@ Type `gimel` is _abstract_. Values can be created or manipulated, but only as fu
 type dalet = private Dennis of int | Donald of string | Dorothy
 
 # Donald "Knuth";;
-Line 1, characters 0-14:
+Line 1, characters 1-15:
 Error: Cannot create values of the private type Exeter.dalet
 
 # dalet_of (Some (Either.Left 10));;
