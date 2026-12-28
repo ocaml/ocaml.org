@@ -36,6 +36,14 @@ span[class*="numeric"] {
   color: #8B7EC8;
 }
 
+/* The location of a toplevel error or warning, which the toplevel underlines
+   in a terminal (see tool/data-packer/lib/error_location.ml) */
+.ocaml-error-location {
+  text-decoration: underline wavy #D14D41;
+  text-decoration-skip-ink: none;
+  text-underline-offset: 3px;
+}
+
 
 /* Diff */
 

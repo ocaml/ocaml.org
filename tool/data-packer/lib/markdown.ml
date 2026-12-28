@@ -71,9 +71,43 @@ module Content = struct
 
   let options = Hilite_markdown.Options.(set_ocaml_mdx_syntax true default)
 
+  (* [doc] with the language of each code block in lowercase. hilite 0.6.0
+     prefixes its classes with the language as written, but its MDX mode looks
+     for lowercase [ocaml-] classes, so a toplevel session in an [OCaml] block
+     makes it raise [Invalid_argument "OCaml MDX mode"]. hilite finds grammars
+     whatever the case, so nothing else changes. See UPSTREAM.md. *)
+  let lowercase_languages doc =
+    let open Cmarkit in
+    let block _ = function
+      | Block.Code_block (code_block, meta) -> (
+          match Block.Code_block.info_string code_block with
+          | None -> Mapper.default
+          | Some (info, info_meta) -> (
+              match Block.Code_block.language_of_info_string info with
+              | Some (lang, rest) when String.lowercase_ascii lang <> lang ->
+                  let info =
+                    String.lowercase_ascii lang
+                    ^ if rest = "" then "" else " " ^ rest
+                  in
+                  let code_block =
+                    Block.Code_block.make
+                      ~layout:(Block.Code_block.layout code_block)
+                      ~info_string:(info, info_meta)
+                      (Block.Code_block.code code_block)
+                  in
+                  Mapper.ret (Block.Code_block (code_block, meta))
+              | _ -> Mapper.default))
+      | _ -> Mapper.default
+    in
+    Mapper.map_doc (Mapper.make ~block ()) doc
+
   let render ?(syntax_highlighting = false) ?(options = options) doc =
     if syntax_highlighting then
-      Hilite_markdown.transform ~options doc |> Cmarkit_html.of_doc ~safe:false
+      let highlight = Hilite_markdown.transform ~options in
+      lowercase_languages doc
+      |> Error_location.underline ~highlight
+      |> highlight
+      |> Cmarkit_html.of_doc ~safe:false
     else doc |> Cmarkit_html.of_doc ~safe:false
 end
 
