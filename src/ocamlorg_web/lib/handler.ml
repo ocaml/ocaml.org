@@ -1269,6 +1269,24 @@ let packages_autocomplete_fragment t req =
            ~total:(List.length packages) top_5)
   | _ -> Dream.html ""
 
+(* A package overview lists at most [rev_deps_max] reverse dependencies, unless
+   the request has [?used-by=all]. The [ocaml] package has nearly 4,000: listing
+   them all makes each of its overview pages 1.2 MB of HTML, which browsers
+   parse even though the list is collapsed, and takes about ten times longer to
+   render. Varnish caches each URL, but crawlers fetch the overview of every
+   version of every package. *)
+let rev_deps_max = 100
+
+(* The first [max] elements of [rev_deps] and [true] if that leaves some out, or
+   all of them and [false] if [show_all]. *)
+let truncate_rev_deps ~max ~show_all rev_deps =
+  if show_all || List.compare_length_with rev_deps max <= 0 then
+    (rev_deps, false)
+  else (List.take max rev_deps, true)
+
+let used_by_all_url ?hash ~version name =
+  Url.Package.overview ?hash ~version name ^ "?used-by=all#used-by"
+
 let package_overview t kind req =
   let</>? name =
     Ocamlorg_package.Name.of_string_opt @@ Dream.param req "name"
@@ -1289,8 +1307,14 @@ let package_overview t kind req =
     Package_helper.search_index_digest ~kind t package
   in
 
+  let rev_deps_total = Ocamlorg_package.rev_deps_count package in
+  let rev_deps, rev_deps_truncated =
+    truncate_rev_deps ~max:rev_deps_max
+      ~show_all:(Dream.query req "used-by" = Some "all")
+      (Ocamlorg_package.rev_deps package)
+  in
   let rev_dependencies =
-    Ocamlorg_package.rev_deps package
+    rev_deps
     |> List.map (fun (name, x, version) ->
         Ocamlorg_frontend.Package_overview.
           {
@@ -1298,6 +1322,19 @@ let package_overview t kind req =
             cstr = x;
             version = Some (Ocamlorg_package.Version.to_string version);
           })
+  in
+  let rev_deps_full_list =
+    if rev_deps_truncated then
+      let hash = match kind with `Package -> None | `Universe h -> Some h in
+      Some
+        Ocamlorg_frontend.Package_overview.
+          {
+            url =
+              used_by_all_url ?hash ~version:version_from_url
+                (Ocamlorg_package.Name.to_string name);
+            total = rev_deps_total;
+          }
+    else None
   in
   let of_formula :
       (Ocamlorg_package.Name.t * string option) list ->
@@ -1332,6 +1369,7 @@ let package_overview t kind req =
         slug = "dependencies";
         items = dependencies;
         collapsible = false;
+        full_list = None;
       };
       {
         title =
@@ -1339,6 +1377,7 @@ let package_overview t kind req =
         slug = "development-dependencies";
         items = dev_dependencies;
         collapsible = false;
+        full_list = None;
       };
       {
         title =
@@ -1347,18 +1386,21 @@ let package_overview t kind req =
         slug = "optional-dependencies";
         items = optional_dependencies;
         collapsible = false;
+        full_list = None;
       };
       {
-        title = title_with_number "Used by" (List.length rev_dependencies);
+        title = title_with_number "Used by" rev_deps_total;
         slug = "used-by";
         items = rev_dependencies;
-        collapsible = true;
+        collapsible = rev_deps_truncated;
+        full_list = rev_deps_full_list;
       };
       {
         title = title_with_number "Conflicts" (List.length conflicts);
         slug = "conflicts";
         items = conflicts;
         collapsible = false;
+        full_list = None;
       };
     ]
   in
