@@ -135,14 +135,18 @@ type dependency_or_conflict = {
   version: string option;
 }
 
+type full_list = {
+  url: string;
+  total: int;
+}
+
 type dependencies_and_conflicts = {
   title: string;
   slug: string;
   items: dependency_or_conflict list;
   collapsible: bool;
-  (* When set, [items] is a server-side-truncated prefix and this links to the
-     full, untruncated list (e.g. reverse deps, which can run to thousands). *)
-  more_url: string option;
+  (* When set, [items] is a prefix of a longer list, which [url] shows whole. *)
+  full_list: full_list option;
 }
 
 let right_sidebar
@@ -170,9 +174,8 @@ let render
       <% ; %>
     </li>
   in
-  let num_of_dependencies_to_show = 100 in
   let render_collapsible_dependencies section =
-    let is_collapsible = section.collapsible && List.length section.items > num_of_dependencies_to_show in
+    let is_collapsible = section.collapsible in
     <div <%s! if is_collapsible then "x-data='{ open: false }'" else "" %>>
       <div class="border-l-4 border-l-primary dark:border-l-dark-primary border-b-2 border-t-2 border-r-2 rounded border-transparent px-4 -ml-4 mb-6 mt-12">
         <h2 id="<%s section.slug %>" class="text-xl font-medium my-2 text-title dark:text-dark-title">
@@ -191,13 +194,16 @@ let render
           <%s! render_dependency ~name ~cstr ~version %>
           <% ); %>
         </ol>
-        <% (match section.more_url with Some url -> %>
-        <a class="text-primary dark:text-dark-primary py-4 inline-block hover:underline" href="<%s url %>">Show all &rarr;</a>
-        <% | None -> %>
-          <% if is_collapsible then (%>
-          <button class="text-primary dark:text-dark-primary py-4" x-on:click="open = !open; $dispatch('resize')" x-show="open">Hide</button>
+        <% if is_collapsible || Option.is_some section.full_list then ( %>
+        <div class="flex gap-6" <%s! if is_collapsible then "x-show='open'" else "" %>>
+          <% if is_collapsible then ( %>
+          <button class="text-primary dark:text-dark-primary py-4" x-on:click="open = !open; $dispatch('resize')">Hide</button>
           <% ) else (); %>
-        <% ); %>
+          <% (match section.full_list with None -> () | Some { url; total } -> %>
+          <a rel="nofollow" class="text-primary dark:text-dark-primary py-4 hover:underline" href="<%s url %>">Show all (<%d total %>) &rarr;</a>
+          <% ); %>
+        </div>
+        <% ) else (); %>
       <% ); %>
     </div>
   in

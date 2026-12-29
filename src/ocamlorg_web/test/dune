@@ -12,6 +12,7 @@
   mcp_version_tools_test
   mcp_api_changes_test
   package_health_test
+  used_by_test
   v2_asset_test
   sitemap_test
   mcp_find_module_test
