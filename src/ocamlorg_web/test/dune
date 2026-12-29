@@ -20,7 +20,8 @@
   planet_facets_test
   pagination_test
   mcp_opam_metadata_test
-  error_handler_test)
+  error_handler_test
+  manual_redirect_test)
  (libraries
   alcotest
   yojson
