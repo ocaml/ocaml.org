@@ -96,7 +96,7 @@ Formatting and linting failures are the most common cause of CI failures. Before
 make fmt
 ```
 
-This formats OCaml code with ocamlformat and auto-promotes the changes. Commit any files it modifies. OCamlFormat is pinned to 0.29.0 (in `.ocamlformat`, `Makefile`, `.devcontainer/Dockerfile`, `.github/workflows/ci.yml`, and `.github/workflows/debug-ci.yml`); with any other version installed, `make fmt` aborts with a version-mismatch error instead of reformatting, so install the pinned version from the project root with `opam install ocamlformat.0.29.0`.
+This formats OCaml code with ocamlformat and auto-promotes the changes. Commit any files it modifies. OCamlFormat is pinned to 0.29.0 (in `.ocamlformat`, `Makefile`, `.devcontainer/Dockerfile`, `.github/workflows/ci.yml`, and `.github/workflows/debug-ci.yml`); with any other version installed, `make fmt` aborts with a version-mismatch error instead of reformatting, so install the pinned version from the project root with `opam install ocamlformat.0.29.0`, and pin it (see [Updating the Local Switch](#updating-the-local-switch)).
 
 If your PR touches Markdown files, also lint them:
 
@@ -336,7 +336,17 @@ opam repo set-url pin git+https://github.com/ocaml/opam-repository#<commit-hash>
 
 Where `<commit-hash>` is the pinned hash specified in the files mentioned above.
 
-Once this is done, you can run `opam update` and `opam upgrade`. OCamlFormat is pinned independently: if you upgrade it, update its version together in `.ocamlformat`, `Makefile`, `.devcontainer/Dockerfile`, `.github/workflows/ci.yml`, and `.github/workflows/debug-ci.yml`.
+`set-url` fetches the new commit. Then install what it requires:
+
+```sh
+opam install --deps-only --with-test .
+```
+
+Do not run `opam upgrade`. The switch holds the dependencies of `ocamlorg`, not `ocamlorg` itself, so `opam upgrade` does not see the bounds in `ocamlorg.opam`, such as `"lwt" {< "6.1.3"}`, and upgrades past them. `opam install --deps-only` follows the bounds, but keeps every installed version that still satisfies them. CI, the production image, and the devcontainer resolve the dependencies afresh at the pin, so they get the newest versions the bounds allow. To match them, recreate the switch: `rm -rf _opam && make switch`.
+
+The playground's switch, `playground/_opam`, uses the same `pin` repository. Refresh it too, with `opam install --deps-only --switch=./playground ./playground`, or recreate it as in [Bumping the Playground Compiler](#bumping-the-playground-compiler).
+
+OCamlFormat is pinned independently: if you upgrade it, update its version together in `.ocamlformat`, `Makefile`, `.devcontainer/Dockerfile`, `.github/workflows/ci.yml`, and `.github/workflows/debug-ci.yml`. Pin it in the switch, as the devcontainer does, so that no other change replaces it: `opam pin add -yn ocamlformat 0.29.0 && opam pin add -yn ocamlformat-lib 0.29.0`.
 
 ### Handling the Tailwind CSS
 
