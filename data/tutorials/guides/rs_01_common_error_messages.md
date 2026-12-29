@@ -74,19 +74,17 @@ Functions with optional arguments must have at least one non-labelled
 argument. For instance, this is not OK:
 
 ```ocaml
-# let f ?(x = 0) ?(y = 0) = print_int (x + y);;
-Line 1, characters 18-19:
-Warning 16 [unerasable-optional-argument]: this optional argument cannot be erased.
+# let f ?(x = 0) = print_int x;;
 Line 1, characters 9-10:
 Warning 16 [unerasable-optional-argument]: this optional argument cannot be erased.
-val f : ?x:int -> ?y:int -> unit = <fun>
+val f : ?x:int -> unit = <fun>
 ```
 
 The solution is simply to add one argument of type unit, like this:
 
 ```ocaml
-# let f ?(x = 0) ?(y = 0) () = print_int (x + y);;
-val f : ?x:int -> ?y:int -> unit -> unit = <fun>
+# let f ?(x = 0) () = print_int x;;
+val f : ?x:int -> unit -> unit = <fun>
 ```
 
 See the [Labels](/docs/labels) section for more details on
