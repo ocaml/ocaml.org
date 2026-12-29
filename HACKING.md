@@ -30,7 +30,7 @@ Ensure you have `opam` installed. Opam will manage the OCaml compiler along with
 
 With opam installed, you can now initialise opam with `opam init`. Note that in containers or WSL2, you will have to run `opam init --disable-sandboxing`. Opam might complain about some missing system dependencies like `unzip`, `cc` (a C compiler like `gcc`), etc. Make sure to install these before `opam init`.
 
-Finally, from the root of the project, set up a [local opam switch](https://opam.ocaml.org/doc/Manual.html#Switches) and install the dependencies into it. This is the recommended setup: the switch lives in `_opam/`, uses the OCaml version and the opam-repository commit pinned in the `Makefile`, and opam selects it automatically for commands run inside the project. There is a single `make` target to do just that.
+Finally, from the root of the project, set up a [local opam switch](https://opam.ocaml.org/doc/Manual.html#Switches) and install the dependencies and the dev tools (OCamlFormat 0.29.0, `ocaml-lsp-server`, Merlin, `utop`) into it. This is the recommended setup: the switch lives in `_opam/`, uses the OCaml version and the opam-repository commit pinned in the `Makefile`, and opam selects it automatically for commands run inside the project. There is a single `make` target to do just that.
 
 ```bash
 make switch
@@ -96,7 +96,7 @@ Formatting and linting failures are the most common cause of CI failures. Before
 make fmt
 ```
 
-This formats OCaml code with ocamlformat and auto-promotes the changes. Commit any files it modifies. OCamlFormat is pinned to 0.29.0 (in `.ocamlformat`, `Makefile`, `.devcontainer/Dockerfile`, `.github/workflows/ci.yml`, and `.github/workflows/debug-ci.yml`); with any other version installed, `make fmt` aborts with a version-mismatch error instead of reformatting, so install the pinned version from the project root with `opam install ocamlformat.0.29.0`, and pin it (see [Updating the Local Switch](#updating-the-local-switch)).
+This formats OCaml code with ocamlformat and auto-promotes the changes. Commit any files it modifies. OCamlFormat is pinned to 0.29.0 (in `.ocamlformat`, `Makefile`, `.devcontainer/Dockerfile`, `.github/workflows/ci.yml`, and `.github/workflows/debug-ci.yml`); with any other version installed, `make fmt` aborts with a version-mismatch error instead of reformatting, so run `make deps`, which installs the pinned version and pins it in the local switch. On any other switch, `opam pin add ocamlformat 0.29.0` installs and pins it.
 
 If your PR touches Markdown files, also lint them:
 
@@ -133,11 +133,11 @@ make playground-fetch          # FORCE=1 to replace a local build
 
 #### Changing the Playground
 
-You only need to build the playground to change it. Install its dependencies first. It builds `merlin-js` from source, in a Git submodule:
+You only need to build the playground to change it. Create its switch first. It builds `merlin-js` from source, in a Git submodule:
 
 ```bash
 git submodule update --init playground/vendor/merlin-js
-make deps -C playground
+make switch -C playground
 ```
 
 Then build the assets into `playground/asset/`, where the server picks them up:
@@ -161,7 +161,7 @@ Open a pull request with the source changes only. Once it is merged, the [Releas
 The playground's OCaml version is set in one place, `COMPILER` in [`playground/Makefile`](./playground/Makefile). To move to a new compiler release:
 
 1. Change `COMPILER`. If the new version is outside the `ocaml` constraint in `playground/dune-project`, widen it and regenerate `ocamlorg-playground.opam`.
-2. Recreate the switch: `rm -rf playground/_opam && make deps -C playground`. If the opam solver finds no solution, a dependency does not support the new compiler yet. This is usually `merlin-lib`, whose releases each support a single compiler minor version, or `js_of_ocaml-toplevel`. The opam-repository pin may also need bumping to include them (see [Managing Dependencies](#managing-dependencies)).
+2. Recreate the switch: `rm -rf playground/_opam && make switch -C playground`. If the opam solver finds no solution, a dependency does not support the new compiler yet. This is usually `merlin-lib`, whose releases each support a single compiler minor version, or `js_of_ocaml-toplevel`. The opam-repository pin may also need bumping to include them (see [Managing Dependencies](#managing-dependencies)).
 3. Rebuild with `make playground` and run `make smoke -C playground`.
 4. Open a pull request with the change. The release and the pin follow as above.
 
@@ -294,7 +294,6 @@ OCaml.org is using an opam switch that is local and bound to a pinned commit in 
 
 ```text
 Makefile
-playground/Makefile
 Dockerfile
 .devcontainer/Dockerfile
 dune-workspace
@@ -328,25 +327,19 @@ Take `<digest>` from the `FROM` line of `.devcontainer/Dockerfile`: running the 
 
 #### Updating the Local Switch
 
-Once the opam repo pin is updated, the local switch must be updated using the following command:
+Once the opam repo pin is updated, update the local switch with the following command:
 
 ```sh
-opam repo set-url pin git+https://github.com/ocaml/opam-repository#<commit-hash>
+make deps
 ```
 
-Where `<commit-hash>` is the pinned hash specified in the files mentioned above.
+opam keeps the pinned commit as a global repository named `pin`. `make deps` points it at the commit in the `Makefile`, then installs the dependencies of `ocamlorg` from it.
 
-`set-url` fetches the new commit. Then install what it requires:
+Do not run `opam upgrade`. The switch holds the dependencies of `ocamlorg`, not `ocamlorg` itself, so `opam upgrade` does not see the bounds in `ocamlorg.opam`, such as `"lwt" {< "6.1.3"}`, and upgrades past them. `make deps` follows the bounds, but keeps every installed version that still satisfies them. CI, the production image, and the devcontainer resolve the dependencies afresh at the pin, so they get the newest versions the bounds allow. To match them, recreate the switch: `rm -rf _opam && make switch`.
 
-```sh
-opam install --deps-only --with-test .
-```
+`pin` is shared by every switch that selects it: the playground's, `playground/_opam`, and those of your other clones of this repository. Once `make deps` moves it, they all resolve against the new commit. Refresh the playground's switch too, with `make deps -C playground`, or recreate it with `rm -rf playground/_opam && make switch -C playground`.
 
-Do not run `opam upgrade`. The switch holds the dependencies of `ocamlorg`, not `ocamlorg` itself, so `opam upgrade` does not see the bounds in `ocamlorg.opam`, such as `"lwt" {< "6.1.3"}`, and upgrades past them. `opam install --deps-only` follows the bounds, but keeps every installed version that still satisfies them. CI, the production image, and the devcontainer resolve the dependencies afresh at the pin, so they get the newest versions the bounds allow. To match them, recreate the switch: `rm -rf _opam && make switch`.
-
-The playground's switch, `playground/_opam`, uses the same `pin` repository. Refresh it too, with `opam install --deps-only --switch=./playground ./playground`, or recreate it as in [Bumping the Playground Compiler](#bumping-the-playground-compiler).
-
-OCamlFormat is pinned independently: if you upgrade it, update its version together in `.ocamlformat`, `Makefile`, `.devcontainer/Dockerfile`, `.github/workflows/ci.yml`, and `.github/workflows/debug-ci.yml`. Pin it in the switch, as the devcontainer does, so that no other change replaces it: `opam pin add -yn ocamlformat 0.29.0 && opam pin add -yn ocamlformat-lib 0.29.0`.
+OCamlFormat is pinned independently: if you upgrade it, update its version together in `.ocamlformat`, `Makefile`, `.devcontainer/Dockerfile`, `.github/workflows/ci.yml`, and `.github/workflows/debug-ci.yml`. `make deps` pins it in the switch, as the devcontainer does, so that no later install upgrades it.
 
 ### Handling the Tailwind CSS
 
