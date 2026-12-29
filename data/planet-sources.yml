@@ -338,3 +338,6 @@
 - id: lexifi
   name: LexiFi
   url: https://www.lexifi.com/blog/ocaml/index.xml
+- id: andreasimonecosta
+  name: Andrea Simone Costa
+  url: https://andreasimonecosta.dev/categories/ocaml/index.xml
