@@ -77,6 +77,7 @@ argument. For instance, this is not OK:
 # let f ?(x = 0) = print_int x;;
 Line 1, characters 9-10:
 Warning 16 [unerasable-optional-argument]: this optional argument cannot be erased.
+
 val f : ?x:int -> unit = <fun>
 ```
 
